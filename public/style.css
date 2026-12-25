@@ -107,6 +107,7 @@ body:has(.rail) { padding-left:var(--sidebar); }
 .bar { display:flex; align-items:center; justify-content:space-between; padding:.95rem var(--gutter); border-bottom:1px solid var(--line); gap:1rem; background:var(--paper); }
 .bar .identity>.icon { color:var(--text); width:1.5rem; height:1.5rem; }
 .theme { flex:none; }
+.bar .actions { flex:none; max-width:46%; justify-content:flex-end; }
 
 .theme svg:last-child { display:none; }
 :root[data-theme=dark] .theme svg:first-child { display:none; }

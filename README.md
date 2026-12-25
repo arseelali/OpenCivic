@@ -1,9 +1,71 @@
 # OpenCivic
 
 OpenCivic is a self-hosted project for managing members, events, and volunteer
-hours across an organization's chapters. The v0.2 development build supports
+hours across an organization's chapters. The v0.3 development build supports
 first-run setup, accounts, chapter invites, officer roles, organization
 settings and password recovery. Use synthetic records on a local machine.
+
+## Managing membership
+
+Open **My profile** to update your name, optional bio and optional photo.
+Use your current password to change your personal email or password.
+Officers can select names in **Members** to edit subordinate profiles or
+request a reset to the account's existing email when SMTP is available.
+The operator can set the ID prefix, turn photos off and adjust the removal
+window in their own profile. Turning photos off hides stored pictures.
+
+Select ordinary members and use **Update status** to confirm a bulk change.
+Inactive and alumni accounts can read personal history. Suspension ends
+sessions and blocks sign-in. Include a reason and optionally an expiry
+date at midnight UTC. Demote officers before changing membership status.
+Removal is separate. Schedule or reverse it from a member profile.
+After 30 days by default the server clears personal records at startup or
+on its next minute check. Scoped reports keep approved totals by chapter
+and service day. Numeric audit references remain. Manage existing backups
+separately and check unrelated free text for identifying information.
+
+With multiple chapters, request a move from your profile using a destination
+join code. Organization officers and the operator review requests in
+**Members**. Approval ends chapter privileges. A manual move can explicitly
+retain them. Existing pending entries stay with their original reviewers.
+Late claims use the chapter on the service date. The destination takes
+effect on the transfer date in the organization’s time zone.
+
+In **Settings**, the operator can configure profile and hour fields.
+Choose a field type, order and optional condition. Conditions match one
+unconditional field on the same form with the same visibility. Disable
+fields to preserve old answers. Officer-only fields are separate from
+member submissions. Uploads on registration and profiles allow up to
+10 files at 5 MB each. Hour uploads use the organization limits.
+
+### Imports
+
+Open **Settings → Import members and hours**. Use a trusted CSV or the
+first sheet of an XLSX workbook, up to 2 MB and 500 data rows. Map columns
+by header name in any order. Use these headers for the two separate files.
+
+```csv
+name,email,chapter
+Alex Rivera,alex@example.org,Central
+```
+
+```csv
+email,activity,date,minutes,description,reference
+alex@example.org,Sorting,2025-04-15,45,Prepared boxes,shift-01
+```
+
+Use existing chapter names. Import members first. Distribute each private
+setup code individually for use on the reset page within 15 minutes.
+Configure SMTP for subsequent recovery. For hours, description and
+reference are optional. Use consistent references to distinguish identical
+shifts. Historical imports bypass custom fields and evidence requirements.
+Select approval only for verified time. Otherwise entries go to review.
+Correct errors before confirming. Duplicates are skipped. A new preview
+replaces the previous one and expires after ten minutes.
+
+Back up the installation before upgrading. Schema 13 requires the matching
+application. To roll back, restore the matching older snapshot in a fresh
+directory with its original build. Never overwrite an active data directory.
 
 Choose **My hours → Log hours** to record a duration or start and end times.
 Use separate dates for overnight work. Wait for the private draft confirmation

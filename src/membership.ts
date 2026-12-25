@@ -13,7 +13,7 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
   const log=(user:User,id:number,action:string)=>db.prepare(
     'INSERT INTO audit(actor,chapter_id,target,action) VALUES(?,?,?,?)').run(user.id,user.chapter_id,id,action);
   const profile=(id:number)=>db.prepare(`SELECT a.id,a.name,a.email,a.role,a.chapter_id,c.name chapter,
-    p.bio,p.status,p.version,p.photo IS NOT NULL hasPhoto FROM accounts a JOIN chapters c ON c.id=a.chapter_id
+    p.bio,p.status,p.reason,p.until_time,p.version,p.photo IS NOT NULL hasPhoto FROM accounts a JOIN chapters c ON c.id=a.chapter_id
     JOIN profiles p ON p.account=a.id WHERE a.id=?`).get(id);
   function access(user:User,id:number) {
     const person=profile(id);

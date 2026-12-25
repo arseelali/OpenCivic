@@ -40,8 +40,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 13 || version === 12 || version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
-    if (version === 4) return;
+    if (typeof version==='number' && version>=4 && version<=13) return;
     if (version === 3) {
       migrateHours();
       return;

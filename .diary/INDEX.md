@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.3 development** — [Blueprint][18] · [Latest handoff][44]
+**v0.3 development** — [Blueprint][18] · [Latest handoff][45]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.3 · Membership integration, upgrade and recovery verification | [0045][45] |
 | v0.3 · Removal, recovery and historical totals | [0044][44] |
 | v0.3 · Operator CSV and Excel imports | [0043][43] |
 | v0.3 · Conditional registration and hour fields | [0042][42] |
@@ -115,6 +116,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [35]: 0035-hour-policy.md
 [36]: 0036-workspace-redesign.md
 [37]: 0037-feature-sequence-and-membership.md
+[45]: 0045-membership-7.md
 [44]: 0044-membership-6.md
 [43]: 0043-membership-5.md
 [42]: 0042-membership-4.md

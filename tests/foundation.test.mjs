@@ -182,6 +182,31 @@ test('scheduled removal restores then erases with scoped historical totals',asyn
   assert.match(csv,/"Former members","Central","2025-01-01","Historical total","approved","45","45"/);
   assert.doesNotMatch(csv,/Cleanup/);
 });
+test('registration upload and officer recovery stay in scope',async t=>{
+  const sent=[];
+  const {admin,site}=await install(t,async address=>{sent.push(address);});
+  await admin('/fields',{label:'Authorization',kind:'file',scope:'profile',required:'on',enabled:'on',position:1});
+  const code=(await admin('/')).match(/<code>([^<]+)/)[1];
+  const person=client(site);
+  assert.match(await person('/join'),/Authorization/);
+  const form=new FormData();
+  for(const [k,v] of Object.entries({...account,email:'helper@example.org',code})) form.set(k,v);
+  await person('/join',form,422);
+  form.set('extra1',new Blob(['%PDF-1.4 synthetic']),'proof.pdf');
+  await person('/join',form);
+  assert.equal(await person('/answers/p2/1'),'%PDF-1.4 synthetic');
+  assert.equal(await admin('/answers/p2/1'),'%PDF-1.4 synthetic');
+  await admin('/profiles/2/reset',{email:'alternate@example.org'});
+  assert.deepEqual(sent,['helper@example.org']);
+  await admin('/chapters',{chapter:'West'});
+  await admin('/profiles/2/transfer',{action:'manual',destination:2});
+  await admin('/roles',{id:2,role:'chapter_officer'});
+  await person('/login');
+  await person('/login',{...account,email:'helper@example.org'});
+  await person('/profiles/1',null,404);
+  await person('/answers/p1/1',null,404);
+});
+
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
   await admin('/chapters', { chapter: 'West' });

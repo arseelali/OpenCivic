@@ -1,4 +1,4 @@
-<% for(const f of custom(scope,subject,false)){ if(f.value){ %>
+<% for(const f of custom(scope,subject,false)){ if(f.value && (typeof showShared==='undefined' || showShared)){ %>
 <p><strong><%= f.label %></strong> · <% if(f.kind==='file'){ %><a href="/answers/<%= subject %>/<%= f.id %>"><%= f.value %></a><% }else{ %><%= f.value %><% } %></p>
 <% }} %>
 <% if(privileged && custom(scope,subject,true).length){ %>

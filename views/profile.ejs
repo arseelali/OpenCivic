@@ -8,6 +8,9 @@
   <% if(prefs.photos && person.hasPhoto){ %><img width="112" height="112" class="portrait" alt="Profile photo" src="<%= url %>/photo"><% } %>
 </div>
 <div class="sections">
+<% if(!own && person.status==='suspended'){ %>
+  <p class="warning">Suspended <%= person.until_time?'until '+new Date(person.until_time).toUTCString():'indefinitely' %> · <%= person.reason %></p>
+<% } %>
 <% if(destinations.length){ %>
 <form method="post" action="<%= url %>/transfer" class="sheet panel stack">
   <h2>Chapter transfer</h2>
@@ -42,7 +45,7 @@
   <button>Save profile</button>
 </form>
 <% } else { %><p class="prose"><%= person.bio %></p><% } %>
-<% if(!own){ %><%- include('answers',{scope:'profile',subject:'p'+person.id,privileged:editable}) %><% } %>
+<% if(!own || !editable){ %><%- include('answers',{scope:'profile',subject:'p'+person.id,privileged:editable,showShared:!editable}) %><% } %>
 <% if(own){ %>
 <form method="post" action="/account" class="sheet panel stack">
   <input type="hidden" name="csrf" value="<%= csrf %>">
