@@ -1,3 +1,8 @@
 <% for (const file of files) { %>
   <a href="/evidence/<%= file.id %>" download><%= file.filename %></a>
+  <% if(/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.filename)) { %>
+    <details><summary>Preview <%= file.filename %></summary>
+      <img loading="lazy" style="max-width:100%" src="/evidence/<%= file.id %>?preview=1" alt="Evidence: <%= file.filename %>">
+    </details>
+  <% } %>
 <% } %>

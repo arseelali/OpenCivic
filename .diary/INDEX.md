@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.2 development** — [Blueprint][18] · [Latest handoff][34]
+**v0.2 development** — [Blueprint][18] · [Latest handoff][35]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.2.7 | [0035 Organization hour policies, warnings and end-to-end verification][35] |
 | v0.2.6 | [0034 Member decision notices and scoped CSV exports][34] |
 | v0.2.5 | [0033 Appeal escalation and approval revocation][33] |
 | v0.2.4 | [0032 Scoped review and reasoned adjustments][32] |
@@ -94,3 +95,4 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [32]: 0032-review.md
 [33]: 0033-appeals.md
 [34]: 0034-notices-and-csv.md
+[35]: 0035-hour-policy.md

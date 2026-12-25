@@ -5,6 +5,7 @@
 <% if(notice) { %><p role="status"><%= notice %></p><% } %>
 <section class="summary"><strong><%= row.minutes %> min</strong><%= row.service_date %> · <%= row.status %></section>
 <p><%= data.description %></p>
+<% if(['pending','appealed','escalated'].includes(row.status)) { %><p class="error"><%= warnings.join(' ') %></p><% } %>
 <p><%= [data.category,data.location,data.supervisor,data.start && data.end ? data.start+' – '+data.end:''].filter(Boolean).join(' · ') %></p>
 <%- include('files') %>
 <% if(row.member===user.id && ['pending','correction'].includes(row.status)) { %>
@@ -42,6 +43,6 @@ for(const [action,label] of actions) { %>
 <% const prior=JSON.parse(event.details); %>
 <small><%= prior.activity %> · <%= prior.description %></small>
 <% if(event.action==='adjust') { %> · <%= event.before_minutes %> → <%= event.after_minutes %> min<% } %>
-<small><%= new Date(event.updated).toISOString() %></small><p><%= event.reason %></p></div></li>
+<small><%= new Date(event.updated).toLocaleString('en',{timeZone:org.zone}) %> · <%= org.zone %></small><p><%= event.reason %></p></div></li>
 <% } %></ul>
 </main><%- include('foot') %>

@@ -1,13 +1,18 @@
 <%- include('head',{title:'Review hours'}) %>
 <%- include('workspace') %>
 <h1>Review hours</h1>
+<form class="add" method="get">
+  <label>Member, chapter, activity, status or date<input type="search" name="q" value="<%= filter %>"></label>
+  <button>Filter</button>
+</form>
 <a href="/review.csv" download>Export submissions in my scope (CSV)</a>
 <p><%= user.role==='chapter_officer'?user.chapter:'All chapters' %> · <%= rows.length %> awaiting review</p>
 <% if(!rows.length) { %><p>No submissions need review.</p><% } %>
 <ul class="ledger">
 <% for(const row of rows) { %>
 <li><div class="person"><a href="/records/<%= row.id %>"><%= row.activity %></a>
-<small><%= row.member_name %> · <%= row.chapter_name %></small></div>
+<small><%= row.member_name %> · <%= row.chapter_name %></small>
+<small class="error"><%= row.warnings.join(' ') %></small></div>
 <span><%= row.service_date %> · <%= row.status %></span><strong><%= row.minutes %> min</strong></li>
 <% } %>
 </ul>

@@ -104,6 +104,13 @@ test('set up and sign back in across screen sizes', async ({ page }, info) => {
     await page.getByLabel('Personal email').fill('jordan@example.org');
     await password.fill('Example-password1');
     await password.press('Enter');
+    await page.getByRole('link',{ name:'Review',exact:true }).click();
+    await inspect('queue');
+    await page.getByText('Pantry sorting').click();
+    await inspect('record');
+    await page.getByText('Approve',{exact:true}).click();
+    await page.getByRole('button',{name:'Approve · 77 min'}).click();
+    await expect(page.locator('.summary')).toContainText('approved');
     await page.getByRole('link',{ name:'Members' }).click();
     await page.getByText('Change role').click();
     await page.getByLabel('New role for Maya').selectOption('org_officer');

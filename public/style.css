@@ -109,6 +109,8 @@ body:has(.rail) { padding-left: 15rem; }
 .entry { display:grid; gap:1.2rem; margin:2rem 0; max-width:38rem; grid-template-columns:minmax(0,1fr); }
 .entry fieldset { padding:0; border:0; margin:0; min-width:0; }
 .entry legend { font-weight:650; padding:0; }
+.entry input[type=checkbox] { display:inline-block; vertical-align:middle; width:1.2rem; min-height:1.2rem; margin:0 .4rem 0 0; accent-color:var(--accent); }
+.home .add { margin-block:1.5rem; }
 .entry fieldset>label { display:inline-flex; align-items:center; padding:.5rem .7rem .5rem 0; font-weight:400; }
 .entry input[type=radio] { width:1.2rem; min-height:1.2rem; margin:0 .4rem 0 0; accent-color:var(--accent); }
 .entry textarea { width:100%; font:inherit; font-weight:400; padding:.7rem; display:block; border-radius:8px; margin-top:.4rem; border:1px solid var(--line); }

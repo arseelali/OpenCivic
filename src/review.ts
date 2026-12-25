@@ -22,6 +22,21 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
   }
   return {
     get,
+    warnings(row:Record<string,unknown>) {
+      const peers=db.prepare(`SELECT activity,minutes,details FROM hours WHERE member=? AND service_date=?
+        AND id!=? AND status IN ('pending','approved')`).all(Number(row.member),String(row.service_date),String(row.id));
+      const daily=Number(db.prepare('SELECT daily FROM hour_policy').get()!.daily);
+      const total=peers.reduce((sum,r)=>sum+Number(r.minutes),Number(row.minutes));
+      const messages=[];
+      if(daily && total>daily) messages.push('Daily limit exceeded by '+(total-daily)+' min.');
+      const data=JSON.parse(String(row.details));
+      if(peers.some(peer=>{
+        const other=JSON.parse(String(peer.details));
+        return (other.mode==='clock' && data.mode==='clock' && other.start<data.end && data.start<other.end)
+          || (peer.minutes===row.minutes && String(peer.activity).toLowerCase()===String(row.activity).toLowerCase());
+      })) messages.push('Possible duplicate or overlapping time. Check the other entries for this date.');
+      return messages;
+    },
     notices(user:User) {
       return db.prepare(`SELECT h.entry,h.updated,h.status,h.details,d.reason FROM hour_history h
         JOIN hours e ON e.id=h.entry JOIN decisions d ON d.entry=h.entry AND d.revision=h.revision
@@ -114,7 +129,11 @@ export function mountReview(app:Express, review:ReturnType<typeof reviews>) {
   app.get('/review',(_req,res)=>{
     const {user}=res.locals;
     if(!user || user.role==='member') return res.sendStatus(403);
-    res.render('review',{rows:review.queue(user),completed:review.completed(user)});
+    const filter=String(_req.query.q ?? '').trim().toLowerCase();
+    const matches=(row:Record<string,unknown>)=>[row.activity,row.service_date,row.member_name,row.chapter_name,row.status]
+      .some(value=>String(value).toLowerCase().includes(filter));
+    res.render('review',{filter,rows:review.queue(user).filter(matches).map(row=>({...row,warnings:review.warnings(row)})),
+      completed:review.completed(user).filter(matches)});
   });
   app.get('/records/:id',(req,res)=>{
     const {user,session}=res.locals;
@@ -123,7 +142,7 @@ export function mountReview(app:Express, review:ReturnType<typeof reviews>) {
     const id=req.params.id;
     const officer=user.role!=='member' && row.status!=='draft';
     const privateAccess=officer && row.member!==user.id;
-    res.render('record',{row,data:JSON.parse(row.details),officer,privateAccess,
+    res.render('record',{row,data:JSON.parse(row.details),officer,privateAccess,warnings:review.warnings(row),
       history:review.history(id),notes:privateAccess?review.notes(id):[],notice:session.notice});
     delete session.notice;
   });

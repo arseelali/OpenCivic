@@ -32,6 +32,14 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
   return {
     find,
     review:reviews(db,transaction),
+    configure(actor:User,files:number,mb:number,required:boolean,self:boolean,daily:number,deadline:number) {
+      transaction(()=>{
+        db.prepare('UPDATE hour_policy SET files=?,mb=?,required=?,self_approve=?,daily=?,deadline=?')
+          .run(files,mb,Number(required),Number(self),daily,deadline);
+        db.prepare('INSERT INTO audit(actor,action,chapter_id) VALUES(?,?,?)')
+          .run(actor.id,'hour_policy',actor.chapter_id);
+      });
+    },
     policy: () => db.prepare('SELECT * FROM hour_policy').get() as Record<string,number>,
     files: (id:string) => db.prepare('SELECT id,filename FROM evidence WHERE entry=?').all(id),
     download(id:string, user:User) {
@@ -73,9 +81,28 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     next();
   });
   mountReview(app,store.review);
+  app.post('/hour-policy',(req,res)=>{
+    const {user,session}=res.locals;
+    if(user?.role!=='operator') return res.sendStatus(403);
+    const input=z.object({
+      files:z.coerce.number().int().min(1).max(10), mb:z.coerce.number().int().min(1).max(25),
+      daily:z.coerce.number().int().min(0).max(1440), deadline:z.coerce.number().int().min(0).max(3650),
+    }).safeParse(req.body);
+    if(!input.success || input.data.files*input.data.mb>100) {
+      session.notice='Check the limits. Files × MB must be 100 or less.';
+    } else {
+      const {files,mb,daily,deadline}=input.data;
+      store.configure(user,files,mb,req.body.required==='on',req.body.self==='on',daily,deadline);
+      session.notice='Volunteer hour rules saved.';
+    }
+    res.redirect(303,'/settings');
+  });
   app.get('/evidence/:id',(req,res)=>{
     const file = res.locals.user && store.download(req.params.id,res.locals.user);
     if (!file) return res.sendStatus(404);
+    if(req.query.preview==='1' && /\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.filename)) {
+      return res.type(file.filename.split('.').pop()).send(Buffer.from(file.content));
+    }
     res.attachment(file.filename).type('application/octet-stream').send(Buffer.from(file.content));
   });
   app.post('/categories',(req,res)=>{
@@ -107,14 +134,14 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     }
     if (req.method !== 'POST') return res.sendStatus(405);
     const {action} = req.body;
-    if (res.locals.uploadFailed) return render(fields.parse({ ...req.body, description: String(req.body.description ?? '').slice(0,1500) }),'Upload failed. Check the limits and reselect your files.');
     const parsed = fields.safeParse(req.body);
+    if (res.locals.uploadFailed) return render(parsed.success?parsed.data:fields.parse({}),'Upload failed. Check the limits and reselect your files.');
     if (!parsed.success || !['draft','auto','submit','withdraw'].includes(action)) return res.sendStatus(400);
     const data = parsed.data;
     const uploads = Array.isArray(req.files) && ['draft','submit'].includes(action) ? req.files : [];
     const policy = store.policy();
     const count = (old ? store.files(id).length : 0) + uploads.length;
-    if (res.locals.uploadFailed || count>policy.files) return render(data,'Check the file size and count limits. Reselect your files.');
+    if (uploads.length && count>policy.files) return render(data,'Check the file size and count limits. Reselect your files.');
     if (action==='submit' && policy.required && !count) return render(data,'Attach supporting evidence.');
     for (const file of uploads) {
       const kind = await fileTypeFromBuffer(file.buffer).catch(()=>null);
@@ -127,6 +154,9 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     if (action === 'submit') {
       if (!data.activity || !data.description) return render(data,'Enter an activity and description.');
       if (!z.iso.date().safeParse(data.date) || data.date > today) return render(data,'Choose today or an earlier service date.');
+      if (policy.deadline && (!old || status==='draft' || old.service_date!==data.date)
+          && Date.parse(today)-Date.parse(data.date)>policy.deadline*86400000)
+        return render(data,'The submission deadline has passed for this date. Check your service date.');
       if (!duration(data)) return render(data,'Enter a positive duration up to 24 hours or choose a later end time. Split overnight shifts at midnight.');
       if (data.category && !categories.includes(data.category)) return render(data,'Choose a listed category.');
     }
@@ -135,6 +165,7 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     if (action === 'auto') return res.json({revision:revision+1});
     session.notice = next === 'draft' ? 'Private draft saved.' : next === 'pending'
       ? 'Submitted for review. Your approved total will update after approval.' : 'Submission withdrawn.';
+    if(next==='pending') session.notice += ' '+store.review.warnings(store.find(id,user.id)!).join(' ');
     res.redirect(303,'/hours');
   });
 }

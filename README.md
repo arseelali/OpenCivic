@@ -9,8 +9,22 @@ Choose **My hours → Log hours** to record a duration or start and end times.
 Use separate dates for overnight work. Wait for the private draft confirmation
 before leaving or choose **Save draft**. Select an activity in My hours to
 resume a draft or edit or withdraw a pending entry. The operator can add
-categories in Settings. Submissions remain pending until the upcoming
-review milestone. Evidence uploads are also upcoming.
+categories in Settings. Attachments upload only on explicit save or
+submission. If a form fails validation, reselect any new attachments.
+Image preview is available for common web formats. Other files download.
+
+Officers open **Review** to filter entries, approve, request a correction,
+adjust minutes with a reason, reject or revoke. Each member sees their own
+decision history and updates. Reviewer notes remain private. Members can
+appeal a rejection or revocation. First appeals go to organization officers
+and the operator. Repeated appeals go to the operator. CSV exports include
+current submitted and credited minutes separately and omit drafts and notes.
+
+The operator controls deadlines, daily warnings, self-approval and evidence
+requirements in Settings. Suspected overlaps and daily overages flag
+submitted records without blocking submission. File limits default to five
+files of 10 MB each. Format checks are not malware scanning. Only open
+trusted files. Larger uploads increase memory use and snapshot size.
 
 Read the [development blueprint](.diary/0018-development-blueprint.md)
 for proposed milestones and the [project diary](.diary/INDEX.md) for the
@@ -95,7 +109,7 @@ Run only one installation on port 3000 at a time.
 ### Native database recovery drill
 
 Before upgrading, save a snapshot with the currently installed version.
-Startup migrates earlier database schemas to version 4 automatically. For rollback, restore the
+Startup migrates earlier database schemas to version 7 automatically. For rollback, restore the
 pre-upgrade snapshot with the previous build in a fresh data directory.
 Snapshots from schema 2 onward exclude outstanding recovery codes.
 
@@ -113,7 +127,7 @@ npm start
 
 Use a fresh terminal to return to the defaults. Both commands refuse to
 overwrite existing files. Protect snapshots like the original database.
-This covers the current SQLite data only. File attachments are future work.
+SQLite snapshots include private evidence. Restrict access to snapshot files.
 
 ## Development
 
