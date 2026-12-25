@@ -36,11 +36,13 @@
   <input type="hidden" name="version" value="<%= person.version %>">
   <label>Full name<input name="name" required maxlength="100" value="<%= person.name %>"></label>
   <label>Biography (optional)<textarea name="bio" maxlength="1000" rows="4"><%= person.bio %></textarea></label>
+  <%- include('extra',{scope:'profile',subject:'p'+person.id,staff:false}) %>
   <% if(prefs.photos){ %><label>Optional photo · JPEG, PNG or WebP up to 5 MB<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><% } %>
   <% if(person.hasPhoto){ %><label><input type="checkbox" name="remove">Remove stored photo</label><% } %>
   <button>Save profile</button>
 </form>
 <% } else { %><p class="prose"><%= person.bio %></p><% } %>
+<% if(!own){ %><%- include('answers',{scope:'profile',subject:'p'+person.id,privileged:editable}) %><% } %>
 <% if(own){ %>
 <form method="post" action="/account" class="sheet panel stack">
   <input type="hidden" name="csrf" value="<%= csrf %>">

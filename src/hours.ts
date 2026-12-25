@@ -4,6 +4,7 @@ import { fileTypeFromBuffer } from 'file-type';
 import { reviews, mountReview } from './review.ts';
 import type { Express } from 'express';
 import { z } from 'zod';
+import { customFields } from './fields.ts';
 import type { User } from './store.ts';
 
 const short = z.string().trim().max(150).default('');
@@ -31,6 +32,7 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
   const find = (id:string, member:number) => db.prepare("SELECT * FROM hours WHERE id=? AND member=? AND status!='deleted'").get(id,member);
   return {
     find,
+    custom:customFields(db),
     remove(id:string, member:number, revision:number) {
       return transaction(()=>{
         const row=find(id,member);
@@ -38,6 +40,7 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
         if (row.revision!==revision || !['pending','draft'].includes(String(row.status))) return 409;
         // Reserve the UUID against stale autosaves. Keep committed review history for audit.
         db.prepare('DELETE FROM evidence WHERE entry=?').run(id);
+        db.prepare('DELETE FROM answers WHERE subject=?').run(id);
         db.prepare('DELETE FROM private_notes WHERE entry=?').run(id);
         db.prepare(`UPDATE hours SET status='deleted', minutes=NULL, activity='', service_date='',
           details='{}', revision=revision+1, updated=? WHERE id=?`).run(Date.now(),id);
@@ -65,9 +68,10 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
     },
     categories: () => db.prepare('SELECT name FROM categories ORDER BY name').all().map(r=>String(r.name)),
     addCategory: (name:string) => db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(name).changes,
-    save(user:User, id:string, revision:number, status:string, data:Fields, uploads:Express.Multer.File[]) {
+    save(user:User, id:string, revision:number, status:string, data:Fields, uploads:Express.Multer.File[],saveFields?:(key:string)=>void) {
       return transaction(() => {
         const old = find(id,user.id);
+        if(db.prepare('SELECT revision FROM accounts WHERE id=?').get(user.id)?.revision!==user.revision) return false;
         if (old ? old.revision !== revision || !['draft','pending','correction'].includes(String(old.status))
           : revision !== 0 || db.prepare('SELECT id FROM hours WHERE id=?').get(id)) return false;
         if (old && old.status !== 'draft' && status === 'draft') return false;
@@ -84,6 +88,7 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
           activity=excluded.activity, service_date=excluded.service_date, details=excluded.details,
           revision=excluded.revision, updated=excluded.updated`)
           .run(id,user.id,chapter,status,duration(saved),saved.activity,saved.date,details,revision+1,now);
+        saveFields?.(id);
         for(const file of uploads) db.prepare('INSERT INTO evidence VALUES(?,?,?,?)')
           .run(randomUUID(),id,file.originalname,file.buffer);
         if (status !== 'draft') db.prepare('INSERT INTO hour_history VALUES(?,?,?,?,?,?)')
@@ -166,7 +171,9 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     if (res.locals.uploadFailed) return render(parsed.success?parsed.data:fields.parse({}),'Upload failed. Check the limits and reselect your files.');
     if (!parsed.success || !['draft','auto','submit','withdraw'].includes(action)) return res.sendStatus(400);
     const data = parsed.data;
-    const uploads = Array.isArray(req.files) && ['draft','submit'].includes(action) ? req.files : [];
+    const uploads = Array.isArray(req.files) && ['draft','submit'].includes(action) ? req.files.filter(f=>f.fieldname==='proof') : [];
+    const saveFields=action==='withdraw'?undefined:await store.custom.prepare(req,'hour',old?id:'',false,action==='submit');
+    if(saveFields===null) return render(data,'Check custom fields and reselect any files.');
     const policy = store.policy();
     const count = (old ? store.files(id).length : 0) + uploads.length;
     if (uploads.length && count>policy.files) return render(data,'Check the file size and count limits. Reselect your files.');
@@ -189,7 +196,7 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
       if (data.category && !categories.includes(data.category)) return render(data,'Choose a listed category.');
     }
     const next = action === 'submit' ? 'pending' : action === 'withdraw' ? 'withdrawn' : 'draft';
-    if (!store.save(user,id,revision,next,data,uploads)) return res.sendStatus(409);
+    if (!store.save(user,id,revision,next,data,uploads,saveFields)) return res.sendStatus(409);
     if (action === 'auto') return res.json({revision:revision+1});
     session.notice = next === 'draft' ? 'Private draft saved.' : next === 'pending'
       ? 'Submitted for review. Your approved total will update after approval.' : 'Submission withdrawn.';

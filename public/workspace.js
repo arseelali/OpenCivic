@@ -35,6 +35,12 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  for(const label of document.querySelectorAll('[data-parent]:not([data-parent="0"])')){
+    const parent=label.closest('form').elements['extra'+label.dataset.parent];
+    const sync=()=>label.hidden=!parent || (parent.type==='checkbox' && !parent.checked) || parent.value!==label.dataset.match;
+    parent?.addEventListener('input',sync);
+    sync();
+  }
   document.querySelector('#change-secret')?.addEventListener('change',event=>{
     const fields=document.querySelector('#secret-fields');
     fields.hidden=fields.disabled=!event.target.checked;

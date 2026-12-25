@@ -7,6 +7,7 @@ import { openStore } from './store.ts';
 import multer from 'multer';
 import { mountHours } from './hours.ts';
 import { mountMembership } from './membership.ts';
+import { mountFields,customFields } from './fields.ts';
 import { icon, serviceDate, durationLabel } from './ui.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
@@ -42,18 +43,19 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
   app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
 
-  app.post('/profiles/:id', (req,res,next)=>{
+  app.post(['/profiles/:id','/join','/answers/:subject'], (req,res,next)=>{
     if (!req.is('multipart/form-data')) return next();
-    if (!auth.lookup(req)?.userId) return res.sendStatus(403);
-    multer({limits:{files:1,fileSize:5_000_000,fields:12,fieldSize:12000}})
-      .single('photo')(req,res,error=>error?res.status(422).send('Check your photo. Maximum size is 5 MB.'):next());
+    const session=auth.lookup(req);
+    if (!session || (!session.userId && req.path!=='/join')) return res.sendStatus(403);
+    multer({limits:{files:10,fileSize:5_000_000,fields:100,fieldSize:12000}})
+      .any()(req,res,error=>error?res.status(422).send('Check your files. Maximum size is 5 MB each.'):next());
   });
   app.post('/hours/:id', (req,res,next)=>{
     if (!req.is('multipart/form-data')) return next();
     if (!auth.lookup(req)?.userId) return res.sendStatus(403);
     const {files,mb} = db.hours.policy();
     multer({limits:{files,fileSize:mb*1000000,fields:35,fieldSize:12000}})
-      .array('proof')(req,res,error=>{
+      .any()(req,res,error=>{
         if (error) res.locals.uploadFailed=true;
         next();
       });
@@ -83,6 +85,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   });
 
   app.post(['/account','/profiles/:id/reset'],limit);
+  mountFields(app,db);
   mountMembership(app,db,passwordRules,deliver);
   mountHours(app,db.hours);
   app.get(['/', '/hours'], (_req, res) => {
@@ -165,7 +168,9 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     const result = account.safeParse(req.body);
     if (!result.success) return fail('Enter your name, a valid email and both password fields.');
     const record = { name: result.data.name, email: result.data.email, passwordHash: await hash(password) };
-    const id = initial ? db.setup(draft, record) : db.join(record, String(req.body.code ?? '').trim());
+    const save=initial?undefined:await customFields(db.db).prepare(req,'profile','',false,true);
+    if(!initial && !save) return fail('Check custom fields and reselect any files.');
+    const id = initial ? db.setup(draft, record) : db.join(record, String(req.body.code ?? '').trim(),save??undefined);
     if (!id) {
       if (initial) return res.redirect(303, '/login');
       return fail('Check the chapter code or sign in if you already have an account.');

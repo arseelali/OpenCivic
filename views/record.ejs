@@ -33,6 +33,7 @@
       </dl>
     </section>
     <section><h2>Description</h2><p class="prose"><%= data.description %></p></section>
+    <%- include('answers',{scope:'hour',subject:row.id,privileged:privateAccess}) %>
     <% if(files.length) { %><section><h2>Evidence</h2><%- include('files') %></section><% } %>
     <% if(['pending','appealed','escalated'].includes(row.status) && warnings.length) { %><p class="warning"><%= warnings.join(' ') %></p><% } %>
     <% if(user.status==='active' && own && ['pending','correction','draft'].includes(row.status)) { %>

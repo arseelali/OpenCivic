@@ -1,0 +1,13 @@
+<% for(const f of custom(scope,subject,staff)){
+ const key='extra'+f.id, value=formValues[key]??f.value??''; %>
+<label data-parent="<%= f.parent %>" data-match="<%= f.expected %>">
+  <%= f.label %><%= f.required?' (required)':'' %>
+  <% if(f.kind==='dropdown'){ %><select name="<%= key %>"><option value="">Choose</option>
+    <% for(const option of f.options.split('|')){ %><option <%= option===value?'selected':'' %>><%= option %></option><% } %></select>
+  <% }else if(f.kind==='checkbox'){ %><input type="checkbox" name="<%= key %>" value="yes" <%= value==='yes'?'checked':'' %>>
+  <% }else if(f.kind==='file'){ %>
+    <% if(f.value){ %><a href="/answers/<%= subject %>/<%= f.id %>"><%= f.value %></a><% } %>
+    <small>PDF, DOCX or image</small><input type="file" name="<%= key %>">
+  <% }else{ %><input type="<%= f.kind %>" name="<%= key %>" maxlength="1000" value="<%= value %>"><% } %>
+</label>
+<% } %>

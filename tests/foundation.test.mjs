@@ -106,6 +106,24 @@ test('transfer requests and manual officer moves keep historical credit',async t
   await member('/hours/'+crypto.randomUUID(),{action:'submit',revision:0,date:'2025-01-02',activity:'Late entry',description:'Help',minutes:15});
   assert.match(await member('/hours.csv'),/"Central","2025-01-02","Late entry"/);
 });
+test('custom conditional fields and private answers',async t=>{
+  const {admin,member,path}=await submission(t);
+  await admin('/fields');
+  const field={scope:'hour',kind:'text',label:'Transport',position:1,enabled:'on'};
+  await admin('/fields',field);
+  await admin('/fields',{...field,label:'Other details',parent:1,expected:'Other',required:'on'});
+  await admin('/fields',{...field,label:'Officer rating',staff:'on'});
+  const data={revision:1,action:'submit',date:'2025-01-01',activity:'Cleanup',description:'Help',minutes:45,extra1:'Other'};
+  const entry=path.replace('records','hours');
+  await member(entry,data,422);
+  await member(entry,{...data,extra2:'Walking'});
+  assert.match(await member(path),/Walking/);
+  const url=path.replace('records','answers');
+  await member(url,{extra3:'Fake'},403);
+  await admin(url,{extra3:'Excellent'});
+  assert.match(await admin(path),/Excellent/);
+  assert.doesNotMatch(await member(path),/Excellent|Officer rating/);
+});
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
   await admin('/chapters', { chapter: 'West' });
@@ -401,7 +419,7 @@ test('chapter boundaries protect evidence, review and CSV, including direct requ
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TABLE fields; DROP TABLE answers; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

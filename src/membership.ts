@@ -4,6 +4,7 @@ import { hash,matches } from './auth.ts';
 import { changedMessage,resetMessage,type Delivery } from './mail.ts';
 import { fileTypeFromBuffer } from 'file-type';
 import { z } from 'zod';
+import { customFields } from './fields.ts';
 
 type Store=ReturnType<typeof openStore>;
 export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[],deliver?:Delivery) {
@@ -51,7 +52,9 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     const parsed=z.object({name:z.string().trim().min(1).max(100),bio:z.string().trim().max(1000).default(''),
       version:z.coerce.number().int()}).safeParse(req.body);
     if(!parsed.success) return res.sendStatus(422);
-    const file=req.file;
+    const file=Array.isArray(req.files)?req.files.find(f=>f.fieldname==='photo'):undefined;
+    const save=await customFields(db).prepare(req,'profile','p'+person.id,false,true);
+    if(!save) return res.status(422).send('Check required profile fields or file formats.');
     const kind=file && await fileTypeFromBuffer(file.buffer).catch(()=>undefined);
     if(file && (!kind || !['jpg','png','webp'].includes(kind.ext)))
       return res.status(422).send('Choose a JPEG, PNG or WebP photo.');
@@ -65,6 +68,7 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
       if(file || req.body.remove) db.prepare('UPDATE profiles SET photo=?,mime=? WHERE account=?')
         .run(file?.buffer??null,kind?.mime??null,person.id);
       log(user,person.id,'profile_edit');
+      save('p'+person.id);
       return true;
     });
     if(!ok) return res.status(409).send('Profile or permissions changed. Reload before editing.');

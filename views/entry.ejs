@@ -14,6 +14,7 @@
   <input type="hidden" name="revision" value="<%= revision %>">
   <div class="sheet panel stack activity">
     <h2>Activity details</h2>
+    <%- include('extra',{scope:'hour',subject:revision?id:'',staff:false}) %>
     <label>Activity<input name="activity" maxlength="150" value="<%= data.activity %>" required></label>
     <label>Description<textarea name="description" maxlength="1500" rows="4" required><%= data.description %></textarea></label>
     <% if(categories.length) { %>

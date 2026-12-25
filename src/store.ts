@@ -39,7 +39,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
+    if (version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -156,6 +156,14 @@ export function openStore(directory: string) {
       CREATE TABLE moves(id INTEGER PRIMARY KEY,account INTEGER,source INTEGER,destination INTEGER,day TEXT) STRICT;
       CREATE TABLE requests(account INTEGER PRIMARY KEY,destination INTEGER,requested INTEGER) STRICT;
       PRAGMA user_version=10;
+    `);
+  });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===10) db.exec(`
+      CREATE TABLE fields(id INTEGER PRIMARY KEY,scope TEXT,label TEXT,kind TEXT,options TEXT,staff INTEGER,
+        required INTEGER,enabled INTEGER,position INTEGER,parent INTEGER,expected TEXT) STRICT;
+      CREATE TABLE answers(subject TEXT,field INTEGER,value TEXT,content BLOB,PRIMARY KEY(subject,field)) STRICT;
+      PRAGMA user_version=11;
     `);
   });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
@@ -331,11 +339,13 @@ export function openStore(directory: string) {
         return Boolean(result.changes);
       });
     },
-    join(account: Account, code: string) {
+    join(account: Account, code: string,save?:(key:string)=>void) {
       return transaction(() => {
         const chapter = db.prepare('SELECT id FROM chapters WHERE code=?').get(code);
         if (!chapter || this.credentials(account.email)) return;
-        return createAccount(account, Number(chapter.id), 'member');
+        const id=createAccount(account, Number(chapter.id), 'member');
+        save?.('p'+id);
+        return id;
       });
     },
   };

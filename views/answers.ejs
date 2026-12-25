@@ -1,0 +1,10 @@
+<% for(const f of custom(scope,subject,false)){ if(f.value){ %>
+<p><strong><%= f.label %></strong> · <% if(f.kind==='file'){ %><a href="/answers/<%= subject %>/<%= f.id %>"><%= f.value %></a><% }else{ %><%= f.value %><% } %></p>
+<% }} %>
+<% if(privileged && custom(scope,subject,true).length){ %>
+<form class="sheet panel stack" method="post" enctype="multipart/form-data" action="/answers/<%= subject %>">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <h2>Officer-only fields</h2>
+  <%- include('extra',{scope,subject,staff:true}) %>
+  <button>Save officer fields</button>
+</form><% } %>

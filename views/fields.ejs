@@ -1,0 +1,28 @@
+<%- include('head',{title:'Custom fields'}) %><%- include('workspace') %>
+<h1>Custom fields</h1>
+<p>Use lower numbers to show fields first. Disable a field to retain its answers. Conditions use a field number on the same form and visibility level. Use yes for a checked box.</p>
+<div class="sections">
+<% for(const field of [{enabled:1,position:10},...definitions]){ %>
+<form action="/fields" method="post" class="sheet panel stack">
+  <h2><%= field.id?'#'+field.id+' · '+field.label:'New field' %></h2>
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <input type="hidden" name="id" value="<%= field.id||0 %>">
+  <% if(field.id){ %>
+  <p><%= field.scope %> · <%= field.kind %> · <%= field.staff?'Officer only':'Member and officers' %></p>
+  <input type="hidden" name="scope" value="<%= field.scope %>">
+  <input type="hidden" name="kind" value="<%= field.kind %>">
+  <% if(field.staff){ %><input type="hidden" name="staff" value="on"><% } %>
+  <% }else{ %>
+  <div class="pair"><label>Form<select name="scope"><option value="profile">Registration and profile</option><option value="hour">Hour submission</option></select></label>
+  <label>Type<select name="kind"><% for(const k of ['text','dropdown','date','checkbox','file']){ %><option><%= k %></option><% } %></select></label></div>
+  <label><input type="checkbox" name="staff">Officer only</label>
+  <% } %>
+  <div class="pair"><label>Label<input name="label" required maxlength="100" value="<%= field.label %>"></label>
+  <label>Order<input name="position" type="number" required min="0" max="999" value="<%= field.position %>"></label></div>
+  <% if(!field.id || field.kind==='dropdown'){ %><label>Dropdown options separated by |<input name="options" value="<%= field.options %>"></label><% } %>
+  <div class="pair"><label>Show when field # (0 for always)<input name="parent" type="number" min="0" value="<%= field.parent||0 %>"></label>
+  <label>Equals<input name="expected" value="<%= field.expected %>"></label></div>
+  <label><input type="checkbox" name="required" <%= field.required?'checked':'' %>>Required</label>
+  <label><input type="checkbox" name="enabled" <%= field.enabled?'checked':'' %>>Enabled</label>
+  <button>Save field</button>
+</form><% } %></div></main><%- include('foot') %>
