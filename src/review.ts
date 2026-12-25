@@ -4,7 +4,7 @@ import type { User } from './store.ts';
 import { z } from 'zod';
 
 const decision = z.object({
-  action:z.enum(['approve','reject','correct','adjust','note']),
+  action:z.enum(['approve','reject','correct','adjust','note','revoke','appeal','escalate']),
   revision:z.coerce.number().int(), reason:z.string().trim().max(1500).default(''),
   minutes:z.coerce.number().int().min(1).max(1440).optional(),
 });
@@ -24,8 +24,14 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
     get,
     queue(user:User) {
       if(user.role==='member') return [];
-      return db.prepare(base+` WHERE h.status='pending' AND (?!='chapter_officer' OR h.chapter=?)
-        ORDER BY h.updated`).all(user.role,user.chapter_id);
+      return db.prepare(base+` WHERE (h.status='pending' OR
+        (h.status='appealed' AND ? IN ('operator','org_officer')) OR
+        (h.status='escalated' AND ?='operator')) AND (?!='chapter_officer' OR h.chapter=?)
+        ORDER BY h.updated`).all(user.role,user.role,user.role,user.chapter_id);
+    },
+    completed(user:User) {
+      return db.prepare(base+` WHERE h.status IN ('approved','rejected','revoked')
+        AND (?!='chapter_officer' OR h.chapter=?) ORDER BY h.updated DESC`).all(user.role,user.chapter_id);
     },
     notes:(id:string)=>db.prepare(`SELECT n.*,a.name FROM private_notes n JOIN accounts a
       ON n.actor=a.id WHERE entry=? ORDER BY n.updated DESC`).all(id),
@@ -35,10 +41,12 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
     decide(id:string,user:User,input:unknown) {
       return transaction(()=>{
         const row=get(id,user);
-        if(!row || !allowed(user,row)) return 403;
+        if(!row) return 403;
         const parsed=decision.safeParse(input);
         if(!parsed.success) return 422;
         const {action,reason,minutes,revision}=parsed.data;
+        const owner=row.member===user.id;
+        if(action==='appeal' ? !owner : !allowed(user,row)) return 403;
         if(row.revision!==revision) return 409;
         if(action!=='approve' && !reason) return 422;
         const now=Date.now();
@@ -47,10 +55,20 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
           db.prepare('INSERT INTO private_notes VALUES(?,?,?,?)').run(id,user.id,reason,now);
           return 200;
         }
-        if(row.status!=='pending') return 409;
-        if(row.member===user.id && !db.prepare('SELECT self_approve FROM hour_policy').get()!.self_approve) return 403;
+        if(action==='appeal') {
+          if(row.status!=='rejected' && row.status!=='revoked') return 409;
+        } else if(action==='revoke') {
+          if(row.status!=='approved') return 409;
+        } else if(row.status==='appealed'||row.status==='escalated') {
+          if(user.role!=='operator' && (row.status==='escalated'||user.role!=='org_officer')) return 403;
+          if(!['approve','reject','escalate'].includes(action)) return 409;
+          if(action==='escalate' && user.role!=='org_officer') return 403;
+        } else if(row.status!=='pending'||action==='escalate') return 409;
+        if(action!=='appeal' && owner && !db.prepare('SELECT self_approve FROM hour_policy').get()!.self_approve) return 403;
         const data=JSON.parse(String(row.details));
-        const status={approve:'approved',reject:'rejected',correct:'correction',adjust:'pending'}[action];
+        const repeat = action==='appeal' && db.prepare("SELECT 1 FROM decisions WHERE entry=? AND action='appeal'").get(id);
+        const status={approve:'approved',reject:'rejected',correct:'correction',adjust:'pending',
+          revoke:'revoked',escalate:'escalated',appeal:repeat?'escalated':'appealed'}[action];
         if(action==='adjust') {
           if(!minutes || minutes===row.minutes) return 422;
           Object.assign(data,{mode:'duration',start:'',end:'',hours:String(Math.floor(minutes/60)),minutes:String(minutes%60)});
@@ -71,7 +89,7 @@ export function mountReview(app:Express, review:ReturnType<typeof reviews>) {
   app.get('/review',(_req,res)=>{
     const {user}=res.locals;
     if(!user || user.role==='member') return res.sendStatus(403);
-    res.render('review',{rows:review.queue(user)});
+    res.render('review',{rows:review.queue(user),completed:review.completed(user)});
   });
   app.get('/records/:id',(req,res)=>{
     const {user,session}=res.locals;

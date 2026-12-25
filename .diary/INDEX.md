@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.2 development** — [Blueprint][18] · [Latest handoff][32]
+**v0.2 development** — [Blueprint][18] · [Latest handoff][33]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.2.5 | [0033 Appeal escalation and approval revocation][33] |
 | v0.2.4 | [0032 Scoped review and reasoned adjustments][32] |
 | v0.2.3 | [0031 Private evidence and snapshot recovery][31] |
 | v0.2.2 manual submissions, drafts, categories and migration | [0030 manual hours][30] |
@@ -90,3 +91,4 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [30]: 0030-manual-hours.md
 [31]: 0031-private-evidence.md
 [32]: 0032-review.md
+[33]: 0033-appeals.md

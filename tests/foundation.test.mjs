@@ -196,6 +196,20 @@ test('scoped individual review, transparent adjustments and private notes', asyn
   assert.match(record,/45 → 30 min/);
   assert.match(await member('/hours'),/0 h 30 min/);
 });
+test('appeals can repeat, revocation removes credit once', async t=>{
+  const {admin,member,path}=await submission(t);
+  await admin(path,{revision:1,action:'reject'},422);
+  await admin(path,{revision:1,action:'reject',reason:'Missing proof'});
+  await member(path,{revision:2,action:'appeal',reason:'See supervisor'});
+  await admin(path,{revision:3,action:'reject',reason:'Not confirmed'});
+  await member(path,{revision:4,action:'appeal',reason:'Confirmed now'});
+  assert.match(await admin('/review'),/escalated/);
+  await admin(path,{revision:5,action:'approve'});
+  await admin(path,{revision:6,action:'revoke'},422);
+  await admin(path,{revision:6,action:'revoke',reason:'Duplicate'});
+  await admin(path,{revision:6,action:'revoke',reason:'Duplicate'},409);
+  assert.match(await member('/hours'),/Approved<strong>0 h 0 min/);
+});
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));

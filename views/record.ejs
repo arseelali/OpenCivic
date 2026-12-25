@@ -13,6 +13,15 @@
 <% const actions=[];
 if(officer && row.status==='pending' && (row.member!==user.id || policy.self_approve))
  actions.push(['approve',row.member===user.id?'Approve my own hours':'Approve'],['adjust','Adjust minutes'],['correct','Request correction'],['reject','Reject']);
+if(row.member===user.id && ['rejected','revoked'].includes(row.status)) actions.push(['appeal','Appeal decision']);
+if(officer && (privateAccess || policy.self_approve)) {
+  if(row.status==='approved') actions.push(['revoke','Revoke approval']);
+  if((row.status==='appealed' && user.role==='org_officer') ||
+     (['appealed','escalated'].includes(row.status) && user.role==='operator')) {
+    actions.push(['approve','Approve hours'],['reject','Deny appeal']);
+    if(user.role==='org_officer') actions.push(['escalate','Refer to operator']);
+  }
+}
 if(privateAccess) actions.push(['note','Add private note']);
 for(const [action,label] of actions) { %>
 <details class="decision">
@@ -29,7 +38,9 @@ for(const [action,label] of actions) { %>
 <% for(const note of notes) { %><p><%= note.name %> · <%= note.body %></p><% }} %>
 <h2>History</h2>
 <ul><% for(const event of history) { %>
-<li><div><strong><%= event.status %></strong> · <%= event.name %>
+<li><div><strong><%= event.action || event.status %></strong> · <%= event.name %>
+<% const prior=JSON.parse(event.details); %>
+<small><%= prior.activity %> · <%= prior.description %></small>
 <% if(event.action==='adjust') { %> · <%= event.before_minutes %> → <%= event.after_minutes %> min<% } %>
 <small><%= new Date(event.updated).toISOString() %></small><p><%= event.reason %></p></div></li>
 <% } %></ul>

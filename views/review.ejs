@@ -7,6 +7,11 @@
 <% for(const row of rows) { %>
 <li><div class="person"><a href="/records/<%= row.id %>"><%= row.activity %></a>
 <small><%= row.member_name %> · <%= row.chapter_name %></small></div>
-<span><%= row.service_date %></span><strong><%= row.minutes %> min</strong></li>
+<span><%= row.service_date %> · <%= row.status %></span><strong><%= row.minutes %> min</strong></li>
 <% } %>
-</ul></main><%- include('foot') %>
+</ul>
+<h2>Decisions</h2>
+<ul><% for(const row of completed) { %>
+<li><a href="/records/<%= row.id %>"><%= row.activity %></a>
+<span><%= row.member_name %> · <%= row.status %> · <%= row.minutes %> min</span></li>
+<% } %></ul></main><%- include('foot') %>
