@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.2 discussion** — [Blueprint][18] · [Verification results][24] · [Latest handoff][25]
+**v0.2 development** — [Blueprint][18] · [Latest handoff][28]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,8 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.2 authorization, milestones and Git checkpoints | [0028 development approval][28] |
+| v0.2 submission policy, officer permissions, evidence, appeals, privacy and CSV | [0026 hours workflow][26], [0027 edits, appeals, warnings and autosave][27] |
 | v0.1 checkpoint and v0.2 hours pilot | [0025 scope and discussion][25] |
 | Windows Docker and SMTP verification | [0023 manual steps and pass criteria][23], [0024 owner results and recovery updates][24] |
 | Officer roles, ownership, settings, SMTP, recovery, migration and CI | [0022 v0.1 foundation and outstanding checks][22] |
@@ -37,6 +39,9 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 | Framework and architecture | [0006 storage options][6], [0010 Express and Django comparison][10] |
 
 ## Decisions easy to miss
+
+- [0027][27] brings basic in-app approval and rejection notices into v0.2.
+  Daily limits and potential duplicates do not block submission.
 
 - [0017][17] uses two separate installations to check that one release
   works for both a school fundraiser and a community pantry.
@@ -74,3 +79,6 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [23]: 0023-manual-verification.md
 [24]: 0024-recovery-updates.md
 [25]: 0025-hours-pilot.md
+[26]: 0026-hours-workflow.md
+[27]: 0027-review-policies.md
+[28]: 0028-development-approval.md

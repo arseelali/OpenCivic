@@ -6,7 +6,9 @@ entry in filename order before working. Then check
 checkout. If they disagree, investigate and record what you find.
 
 The owner approved [the blueprint](.diary/0018-development-blueprint.md)
-and v0.1 development in [0019](.diary/0019-plan-approval.md).
+and v0.1 development in [0019](.diary/0019-plan-approval.md). For v0.2
+follow [0028](.diary/0028-development-approval.md) and commit each
+successfully tested milestone separately.
 Use synthetic data for development. Publication and a live pilot are separate decisions.
 
 ## Design for different organizations
