@@ -13,12 +13,27 @@ categories in Settings. Attachments upload only on explicit save or
 submission. If a form fails validation, reselect any new attachments.
 Image preview is available for common web formats. Other files download.
 
+Use the trash button in **My hours** or the delete action in an entry
+to remove your own draft or pending submission. Confirm after checking
+the activity name. Deleting removes files and private notes and clears
+the entry from review, updates and exports. Submitted revisions and
+decisions remain in the database for audit. A deleted draft retains
+only administrative metadata. Existing backups are unaffected.
+Choose **Withdraw** instead to keep the entry in your history.
+
 Officers open **Review** to filter entries, approve, request a correction,
 adjust minutes with a reason, reject or revoke. Each member sees their own
 decision history and updates. Reviewer notes remain private. Members can
 appeal a rejection or revocation. First appeals go to organization officers
 and the operator. Repeated appeals go to the operator. CSV exports include
 current submitted and credited minutes separately and omit drafts and notes.
+Reviewers can edit or delete their own private notes while they have
+access to the submission. The submitter cannot read those notes.
+
+The portal follows your device theme. Use the moon or sun in the header
+to switch themes on this browser. OpenCivic serves DM Sans and Newsreader
+locally from the installed Fontsource packages. JavaScript enables dialogs,
+draft autosave and member search.
 
 The operator controls deadlines, daily warnings, self-approval and evidence
 requirements in Settings. Suspected overlaps and daily overages flag
@@ -49,7 +64,8 @@ personal email. Do not use a school-issued email address. Enter and confirm
 a unique password of 8–256 characters with uppercase and lowercase letters
 and a number. Symbols are optional.
 
-The wizard closes after successful setup. Share a chapter code privately
+The wizard closes after successful setup. Open **Home → Manage chapters**.
+Share a chapter code privately
 to invite a member. To try joining without signing out, open a private
 browser window and choose **Join with a chapter code**. Replacing a code
 invalidates the old code immediately. Members already enrolled keep access.

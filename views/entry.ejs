@@ -1,48 +1,76 @@
-<%- include('head',{title:'Log hours'}) %>
+<% const title=status==='pending'?'Edit submission':status==='correction'?'Correct submission':'Log hours'; %>
+<%- include('head',{title}) %>
 <%- include('workspace') %>
-<h1><%= status === 'pending' ? 'Edit submission' : 'Log hours' %></h1>
-<p><%= user.chapter %> · <%= org.zone %></p>
+<a class="back" href="/hours"><%- icon('back') %> My hours</a>
+<div class="page-title">
+  <div><h1><%= title %></h1><p><%= user.chapter %> · <%= org.zone %></p></div>
+  <% if(status==='pending' || status==='draft') { %>
+    <div data-delete-entry <%= revision?'':'hidden' %>><%- include('delete',{item:{id,status,revision,activity:data.activity},compact:false}) %></div>
+  <% } %>
+</div>
 <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
 <form class="entry" method="post" enctype="multipart/form-data" action="/hours/<%= id %>" data-state="<%= status %>">
   <input type="hidden" name="csrf" value="<%= csrf %>">
   <input type="hidden" name="revision" value="<%= revision %>">
-  <label>Activity<input name="activity" maxlength="150" value="<%= data.activity %>" required></label>
-  <label>Service date<input type="date" name="date" max="<%= today %>" value="<%= data.date %>" required></label>
-  <fieldset>
-    <legend>Time volunteered</legend>
-    <label><input type="radio" name="mode" value="duration" <%= data.mode==='duration'?'checked':'' %>> Duration</label>
-    <label><input type="radio" name="mode" value="clock" <%= data.mode==='clock'?'checked':'' %>> Start and end</label>
-    <div class="pair duration">
-      <label>Hours<input name="hours" type="number" min="0" max="24" value="<%= data.hours %>"></label>
-      <label>Minutes<input name="minutes" type="number" min="0" max="59" value="<%= data.minutes %>"></label>
+  <div class="sheet panel stack activity">
+    <h2>Activity details</h2>
+    <label>Activity<input name="activity" maxlength="150" value="<%= data.activity %>" required></label>
+    <label>Description<textarea name="description" maxlength="1500" rows="4" required><%= data.description %></textarea></label>
+    <% if(categories.length) { %>
+      <label>Category (optional)<select name="category"><option value="">Uncategorized</option>
+        <% for(const category of categories) { %><option <%= category===data.category?'selected':'' %>><%= category %></option><% } %>
+      </select></label>
+    <% } %>
+    <div class="pair">
+      <label>Location (optional)<input name="location" maxlength="150" value="<%= data.location %>"></label>
+      <label>Supervisor (optional)<input name="supervisor" maxlength="150" value="<%= data.supervisor %>"></label>
     </div>
-    <div class="pair clock">
-      <label>Start time<input name="start" type="time" value="<%= data.start %>"></label>
-      <label>End time<input name="end" type="time" value="<%= data.end %>"></label>
-    </div>
-  </fieldset>
-  <label>Description<textarea name="description" maxlength="1500" rows="3" required><%= data.description %></textarea></label>
-  <% if(categories.length) { %>
-    <label>Category (optional)<select name="category"><option value="">Uncategorized</option>
-      <% for(const category of categories) { %><option <%= category===data.category?'selected':'' %>><%= category %></option><% } %>
-    </select></label>
-  <% } %>
-  <div class="pair">
-    <label>Location (optional)<input name="location" maxlength="150" value="<%= data.location %>"></label>
-    <label>Supervisor (optional)<input name="supervisor" maxlength="150" value="<%= data.supervisor %>"></label>
   </div>
-  <%- include('files') %>
-  <label>Evidence <%= policy.required ? '(required)' : '(optional)' %>
-    <small>PDF, DOCX or images. Up to <%= policy.files %> files, <%= policy.mb %> MB each. Files upload only on explicit save or submission. Reviewers can access submitted files.</small>
-    <input type="file" name="proof" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.heic,.avif,.bmp,.tif">
-  </label>
-  <small role="status"><%= status==='draft'?'Private until submitted.':'Only saved changes are sent for review.' %></small>
-  <div class="pair">
-    <button name="action" value="submit"><%= status==='draft'?'Submit for review':'Save changes' %></button>
-    <% if(status==='draft') { %><button class="plain" name="action" value="draft" formnovalidate>Save draft</button>
-    <% } else if(status==='pending') { %><button class="plain" name="action" value="withdraw" formnovalidate>Withdraw</button><% } %>
+  <div class="sheet panel stack timing">
+    <h2>Date &amp; time</h2>
+    <label>Service date<input type="date" name="date" max="<%= today %>" value="<%= data.date %>" required></label>
+    <fieldset>
+      <legend>Time volunteered</legend>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="duration" <%= data.mode==='duration'?'checked':'' %>> Duration</label>
+        <label><input type="radio" name="mode" value="clock" <%= data.mode==='clock'?'checked':'' %>> Start and end</label>
+      </div>
+      <div class="pair duration">
+        <label>Hours<input name="hours" type="number" min="0" max="24" value="<%= data.hours %>"></label>
+        <label>Minutes<input name="minutes" type="number" min="0" max="59" value="<%= data.minutes %>"></label>
+      </div>
+      <div class="pair clock">
+        <label>Start time<input name="start" type="time" value="<%= data.start %>"></label>
+        <label>End time<input name="end" type="time" value="<%= data.end %>"></label>
+      </div>
+    </fieldset>
+    <% if(policy.deadline || policy.daily) { %><small>
+      <% if(policy.deadline) { %>Submit within <%= policy.deadline %> days of service.<% } %>
+      <% if(policy.daily) { %>Daily totals above <%= policy.daily %> min are flagged for review.<% } %>
+    </small><% } %>
+  </div>
+  <div class="sheet panel stack proof">
+    <label>Evidence <%= policy.required ? '(required)' : '(optional)' %>
+      <small>PDF, DOCX or images. Up to <%= policy.files %> files, <%= policy.mb %> MB each. Save or submit to upload files. Reviewers can access submitted files.</small>
+      <input type="file" name="proof" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.heic,.avif,.bmp,.tif">
+    </label>
+    <%- include('files') %>
+  </div>
+  <div class="save-entry stack">
+    <small role="status"><%= status==='draft'?'Private until submitted.':'Only saved changes are sent for review.' %></small>
+    <div class="actions">
+      <button name="action" value="submit"><%= status==='draft'?'Submit for review':'Save changes' %></button>
+      <% if(status==='draft') { %><button class="secondary" name="action" value="draft" formnovalidate>Save draft</button>
+      <% } else if(status==='pending') { %><button type="button" class="secondary" data-open="withdraw">Withdraw</button>
+        <dialog id="withdraw" aria-label="Withdraw submission">
+          <div class="stack"><h2>Withdraw submission?</h2>
+            <p>This removes the submission from review. Your entry and its history will stay in My hours. Unsaved changes will be lost.</p>
+            <div class="actions"><button type="button" data-close class="plain" autofocus>Cancel</button><button name="action" value="withdraw" formnovalidate>Confirm withdrawal</button></div>
+          </div>
+        </dialog>
+      <% } %>
+    </div>
   </div>
 </form>
 <script defer src="/assets/drafts.js"></script>
-</main>
-<%- include('foot') %>
+</main><%- include('foot') %>

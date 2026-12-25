@@ -1,0 +1,12 @@
+<% const draft = item.status==='draft', label = draft?'Delete draft':'Delete submission'; %>
+<button type="button" class="plain danger" data-open="delete-<%= item.id %>" aria-label="<%= label %>" title="<%= label %>"><%- icon('trash') %><% if(!compact) { %><%= label %><% } %></button>
+<dialog id="delete-<%= item.id %>" aria-labelledby="delete-title-<%= item.id %>">
+  <form class="stack remove-entry" method="post" action="/hours/<%= item.id %>/delete">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <input type="hidden" name="revision" value="<%= item.revision %>">
+    <h2 id="delete-title-<%= item.id %>"><%= label %>?</h2>
+    <strong><%= item.activity || 'Untitled draft' %></strong>
+    <p><%= draft?'This removes your draft and any attached files.':'This removes the submission from My hours and review, including files and private notes. Submitted revisions and decisions stay in the audit history.' %> You can’t undo this.</p>
+    <div class="actions"><button class="plain" type="button" data-close autofocus>Cancel</button><button class="destructive"><%= label %></button></div>
+  </form>
+</dialog>

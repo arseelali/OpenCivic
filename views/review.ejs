@@ -1,23 +1,42 @@
 <%- include('head',{title:'Review hours'}) %>
 <%- include('workspace') %>
-<h1>Review hours</h1>
-<form class="add" method="get">
-  <label>Member, chapter, activity, status or date<input type="search" name="q" value="<%= filter %>"></label>
+<div class="page-title">
+  <div><span class="eyebrow"><%= user.role==='chapter_officer'?user.chapter:'All chapters' %></span><h1>Review hours</h1></div>
+  <a class="secondary" href="/review.csv" download><%- icon('download') %>Export all in scope</a>
+</div>
+<form class="add filters" method="get">
+  <label class="search"><%- icon('search') %><span class="sr-only">Member, chapter, activity, status or date</span>
+    <input type="search" name="q" value="<%= filter %>" placeholder="Search submissions"></label>
   <button>Filter</button>
+  <% if(filter) { %><a class="plain" href="/review">Clear</a><% } %>
 </form>
-<a href="/review.csv" download>Export submissions in my scope (CSV)</a>
-<p><%= user.role==='chapter_officer'?user.chapter:'All chapters' %> · <%= rows.length %> awaiting review</p>
-<% if(!rows.length) { %><p>No submissions need review.</p><% } %>
-<ul class="ledger">
-<% for(const row of rows) { %>
-<li><div class="person"><a href="/records/<%= row.id %>"><%= row.activity %></a>
-<small><%= row.member_name %> · <%= row.chapter_name %></small>
-<small class="error"><%= row.warnings.join(' ') %></small></div>
-<span><%= row.service_date %> · <%= row.status %></span><strong><%= row.minutes %> min</strong></li>
+<div class="sections">
+<% for(const [title,items] of [['Awaiting review',rows],['Decisions',completed]]) { %>
+<section>
+  <h2 class="section-title"><%= title %> <span class="count"><%= items.length %></span></h2>
+  <% if(!items.length) { %>
+    <div class="sheet empty"><p><%= filter?'No matches for this search.':items===rows?'No submissions need review.':'No decisions yet.' %></p></div>
+  <% } else { %>
+    <div class="sheet">
+    <table class="queue">
+      <thead><tr><th>Activity</th><th>Member</th><th>Service date</th><th>Duration</th><th>Status</th></tr></thead>
+      <tbody>
+        <% for(const row of items) { %>
+        <tr id="item-<%= row.id %>">
+          <th scope="row">
+            <a href="/records/<%= row.id %>?review=<%= encodeURIComponent(filter) %>"><%= row.activity %></a>
+            <% if(row.warnings?.length) { %><small class="flag"><%= row.warnings.join(' ') %></small><% } %>
+          </th>
+          <td><strong><%= row.member_name %></strong><small><%= row.chapter_name %></small></td>
+          <td><%= serviceDate(row.service_date) %></td>
+          <td class="time"><%= durationLabel(row.minutes) %></td>
+          <td><span class="badge <%= row.status %>"><%= row.status %></span></td>
+        </tr>
+        <% } %>
+      </tbody>
+    </table></div>
+  <% } %>
+</section>
 <% } %>
-</ul>
-<h2>Decisions</h2>
-<ul><% for(const row of completed) { %>
-<li><a href="/records/<%= row.id %>"><%= row.activity %></a>
-<span><%= row.member_name %> · <%= row.status %> · <%= row.minutes %> min</span></li>
-<% } %></ul></main><%- include('foot') %>
+</div>
+</main><%- include('foot') %>

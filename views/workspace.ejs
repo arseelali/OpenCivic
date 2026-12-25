@@ -1,17 +1,29 @@
-<nav class="rail" aria-label="Workspace">
+<a class="skip" href="#main">Skip to content</a>
+<aside class="rail">
   <%- include('brand') %>
-  <% const links = [['/','Home'],['/hours','My hours']];
-     if(user.role !== 'member') links.push(['/review','Review'],['/members','Members']);
-     if(user.role === 'operator') links.push(['/settings','Settings']);
-     for(const [path,label] of links) { %>
-    <a href="<%= path %>" <%- current === path ? 'aria-current="page"' : '' %>><%= label %></a>
-  <% } %>
-</nav>
-<main class="home">
-  <header>
-    <strong><%= current === '/' ? 'OpenCivic' : org.name %></strong>
+  <nav aria-label="Workspace">
+    <% const links = [['/','Home','home'],['/hours','My hours','hours']];
+       if(user.role !== 'member') links.push(['/review','Review','review'],['/members','Members','members']);
+       if(user.role === 'operator') links.push(['/settings','Settings','settings']);
+       const active = current.startsWith('/hours/') ? '/hours' :
+         current.startsWith('/records/') ? (typeof row!=='undefined' && (row.member!==user.id || filter!==null)?'/review':'/hours') : current;
+       for(const [path,label,key] of links) { %>
+      <a href="<%= path %>" <%- active === path ? 'aria-current="page"' : '' %>><%- icon(key) %><%= label %></a>
+    <% } %>
+  </nav>
+  <div class="profile">
+    <div class="identity"><span class="avatar" aria-hidden="true"><%= Array.from(user.name)[0] %></span>
+      <div><strong><%= user.name %></strong><small><%= roles[user.role] %></small></div>
+    </div>
     <form action="/logout" method="post">
       <input type="hidden" name="csrf" value="<%= csrf %>">
-      <button class="plain">Sign out</button>
+      <button class="plain"><%- icon('exit') %>Sign out</button>
     </form>
-  </header>
+  </div>
+</aside>
+<header class="bar">
+  <div class="identity"><%- icon('building') %><div><strong><%= org.name %></strong><small><%= user.chapter %></small></div></div>
+  <button type="button" class="plain theme" data-theme-switch aria-label="Switch light or dark theme" title="Switch light or dark theme"><%- icon('moon') %><%- icon('sun') %></button>
+</header>
+<main class="home" id="main">
+<% if(notice) { %><p class="notice" role="status"><%= notice %></p><% } %>

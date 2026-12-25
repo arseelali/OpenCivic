@@ -1,0 +1,41 @@
+<section class="sheet panel stack" id="notes">
+  <div><h2><%- icon('lock') %> Private notes</h2>
+  <small>Visible to reviewers only. Hidden from the submitter.</small></div>
+  <% for(const note of notes) { %>
+    <article class="note">
+      <strong><%= note.name %></strong>
+      <small><%= stamp(note.updated) %> · <%= org.zone %></small>
+      <p class="prose"><%= note.body %></p>
+      <% if(note.actor===user.id) { %>
+        <div class="actions">
+          <% for(const op of ['edit','delete']) { const edit=op==='edit', label=edit?'Edit note':'Delete note'; %>
+            <button class="plain <%= edit?'':'danger' %>" data-open="<%= op+note.id %>"><%- icon(edit?'edit':'trash') %><%= label %></button>
+            <dialog id="<%= op+note.id %>" aria-label="<%= label %>">
+              <form method="post" action="/records/<%= row.id %>/notes<%= filter===null?'':'?review='+encodeURIComponent(filter) %>" class="stack">
+                <h2><%= edit?'Edit private note':'Delete private note?' %></h2>
+                <input type="hidden" name="csrf" value="<%= csrf %>">
+                <input type="hidden" name="note" value="<%= note.id %>">
+                <input type="hidden" name="updated" value="<%= note.updated %>">
+                <% if(edit) { %>
+                  <label>Private note for reviewers<textarea name="body" rows="5" required maxlength="1500" autofocus><%= note.body %></textarea></label>
+                <% } else { %>
+                  <p class="prose"><%= note.body %></p>
+                  <p>This removes your note for all reviewers. You can’t undo this.</p>
+                <% } %>
+                <div class="actions"><button type="button" class="plain" data-close <%= edit?'':'autofocus' %>>Cancel</button>
+                  <button class="<%= edit?'':'destructive' %>" name="action" value="<%= op %>"><%= edit?'Save note':'Delete note' %></button>
+                </div>
+              </form>
+            </dialog>
+          <% } %>
+        </div>
+      <% } %>
+    </article>
+  <% } %>
+  <form class="stack" method="post">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <input type="hidden" name="revision" value="<%= row.revision %>">
+    <label>New private note<textarea name="reason" maxlength="1500" rows="3" required></textarea></label>
+    <button name="action" class="secondary" value="note">Add private note</button>
+  </form>
+</section>

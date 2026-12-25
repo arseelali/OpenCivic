@@ -6,6 +6,7 @@ import { hash, matches, sessions } from './auth.ts';
 import { openStore } from './store.ts';
 import multer from 'multer';
 import { mountHours } from './hours.ts';
+import { icon, serviceDate, durationLabel } from './ui.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
 const name = z.string().trim().min(1).max(100);
@@ -26,11 +27,16 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   const auth = sessions(secure);
   const app = express();
   app.set('view engine', 'ejs');
+  Object.assign(app.locals,{icon,serviceDate,durationLabel});
   app.use(helmet({ strictTransportSecurity: secure, contentSecurityPolicy: {
     directives: { 'upgrade-insecure-requests': secure ? [] : null, 'form-action': ["'self'"] },
   }}));
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
   app.use('/assets', express.static('public'));
+  for (const family of ['dm-sans','newsreader']) {
+    app.get('/fonts/'+family+'.woff2', (_req,res) =>
+      res.sendFile(family+'-latin-wght-normal.woff2',{root:'node_modules/@fontsource-variable/'+family+'/files'}));
+  }
   app.use(express.urlencoded({ extended: false, limit: '12kb' }));
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
   app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
@@ -68,6 +74,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     if (!org || !user) return res.redirect(org ? '/login' : '/setup');
     res.render(_req.path === '/' ? 'home' : 'hours', {
       ledger: db.personalHours(user.id),
+      waiting: _req.path==='/' ? db.hours.review.queue(user).length : 0,
       updates: db.hours.review.notices(user),
       chapters: db.chapters(user),
       notice: session.notice,
@@ -172,7 +179,9 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   app.post('/chapters', operator, (req, res) => {
     const parsed = name.safeParse(req.body.chapter);
     if (!parsed.success || !db.addChapter(res.locals.user.id, parsed.data)) {
-      return res.status(422).render('home', { ledger: db.personalHours(res.locals.user.id), chapters: db.chapters(res.locals.user), error: 'Choose a unique chapter name.' });
+      return res.status(422).render('home', { ledger: db.personalHours(res.locals.user.id),
+        waiting: db.hours.review.queue(res.locals.user).length, updates: db.hours.review.notices(res.locals.user),
+        chapters: db.chapters(res.locals.user), error: 'Choose a unique chapter name.' });
     }
     res.locals.session.notice = 'Chapter created.';
     res.redirect(303, '/');

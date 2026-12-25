@@ -1,28 +1,24 @@
 <%- include('head', {title: org.name}) %>
 <%- include('workspace') %>
-  <h1><%= org.name %></h1>
-  <p><%= user.name %> · <%= roles[user.role] %> · <%= user.chapter %></p>
-  <%- include('ledger') %>
-  <% if(user.role !== 'member') { %>
-    <h2>Chapters</h2>
-    <p>Share a join code privately to invite members to that chapter.</p>
-    <% if(notice) { %><p role="status"><%= notice %></p><% } %>
-    <ul>
-      <% for(const chapter of chapters) { %>
-        <li>
-          <strong><%= chapter.name %></strong>
-          <code><%= chapter.code %></code>
-          <details>
-            <summary>Replace code</summary>
-            <form method="post" action="/chapters/<%= chapter.id %>/rotate">
-              <input type="hidden" name="csrf" value="<%= csrf %>">
-              <p>The current code for <%= chapter.name %> will stop working immediately. Existing members keep access.</p>
-              <button>Confirm replacement</button>
-            </form>
-          </details>
-        </li>
-      <% } %>
-    </ul>
+<%- include('ledger') %>
+<% if(user.role !== 'member') { %>
+  <dialog id="chapters" aria-labelledby="chapter-title" <%= error?'data-error':'' %>>
+    <div class="between"><h2 id="chapter-title">Chapters</h2><button class="plain" data-close>Close</button></div>
+    <p>Share each join code privately with the members of that chapter.</p>
+    <% for(const chapter of chapters) { %>
+      <div class="between chapter">
+        <div><strong><%= chapter.name %></strong><code><%= chapter.code %></code></div>
+        <button class="secondary" data-open="rotate-<%= chapter.id %>">Replace code</button>
+      </div>
+      <dialog id="rotate-<%= chapter.id %>" aria-label="Replace code">
+        <form method="post" action="/chapters/<%= chapter.id %>/rotate" class="stack">
+          <h2>Replace code for <%= chapter.name %>?</h2>
+          <input type="hidden" name="csrf" value="<%= csrf %>">
+          <p>The current code will stop working immediately. Existing members keep access.</p>
+          <div class="actions"><button type="button" class="plain" data-close autofocus>Cancel</button><button>Confirm replacement</button></div>
+        </form>
+      </dialog>
+    <% } %>
     <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
     <% if(user.role === 'operator') { %>
     <form method="post" action="/chapters" class="add">
@@ -31,9 +27,6 @@
       <button>Add chapter</button>
     </form>
     <% } %>
-  <% } else { %>
-    <h2>Membership confirmed</h2>
-    <p>You’ve joined <strong><%= user.chapter %></strong>.</p>
-  <% } %>
-</main>
-<%- include('foot') %>
+  </dialog>
+<% } %>
+</main><%- include('foot') %>

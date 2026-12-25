@@ -1,26 +1,77 @@
-<% const duration = n => Math.floor(n/60)+' h '+n%60+' min';
-   const full = current === '/hours'; %>
-<section class="summary" aria-label="Volunteer hours">
-  <p>Approved<strong><%= duration(ledger.totals.approved) %></strong></p>
-  <p>Pending<strong><%= duration(ledger.totals.pending) %></strong></p>
-  <a class="primary" href="/hours/new">Log hours</a>
+<% const full=current==='/hours', staff=user.role!=='member', entries=ledger.entries;
+   const list=full?entries:entries.slice(0,5);
+   const drafts=entries.filter(e=>e.status==='draft').length; %>
+<div class="page-title">
+  <div><span class="eyebrow"><%= full?'Volunteer log':'Overview' %></span>
+  <h1><%= full?'My hours':'Welcome back, '+user.name %></h1></div>
+  <div class="actions">
+    <% if(full) { %><a class="secondary" href="/hours.csv" download><%- icon('download') %>Export CSV</a><% } %>
+    <a class="primary" href="/hours/new"><%- icon('plus') %>Log hours</a>
+  </div>
+</div>
+<section class="summary totals" aria-label="Volunteer hours">
+  <div>
+    <h2>Volunteer hours <small>All time</small></h2>
+    <div class="numbers">
+      <p><%- icon('check') %>Approved<strong><%= durationLabel(ledger.totals.approved) %></strong></p>
+      <p><%- icon('hours') %>Pending<strong><%= durationLabel(ledger.totals.pending) %></strong></p>
+    </div>
+  </div>
 </section>
-<% if(full) { %><a href="/hours.csv" download>Export my submissions (CSV)</a><% } %>
-<% if(updates.length) { %>
-<h2>Review updates</h2>
-<ul><% for(const item of full ? updates : updates.slice(0,3)) { %>
-  <li><div class="person"><a href="/records/<%= item.entry %>"><%= JSON.parse(item.details).activity %></a>
-  <small><%= new Date(item.updated).toLocaleString('en',{timeZone:org.zone}) %> · <%= item.reason %></small></div>
-  <strong><%= item.status==='pending'?'Adjusted':item.status %></strong></li>
-<% } %></ul>
+<% if(!full && staff) { %>
+  <div class="between tools">
+    <a href="/review"><%- icon('review') %><%= waiting ? waiting+' awaiting review' : 'Review queue is clear' %> <%- icon('next') %></a>
+    <button class="secondary" data-open="chapters"><%- icon('building') %>Manage chapters</button>
+  </div>
 <% } %>
-<% if(ledger.entries.length) { %>
-  <h2><%= full ? 'History' : 'Recent activity' %></h2>
-  <ul class="ledger">
-    <% for(const row of full ? ledger.entries : ledger.entries.slice(0,3)) { %>
-      <li><strong><a href="/<%= row.status==='draft'?'hours':'records' %>/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a></strong>
-        <span><%= row.service_date %></span><span><%= row.minutes == null ? '—' : duration(row.minutes) %></span>
-        <span><%= row.status %></span></li>
+<div class="<%= !full && updates.length ? 'dashboard' : 'sections' %>">
+  <section>
+    <div class="between section-title">
+      <h2><%= full ? 'History' : 'Recent activity' %></h2>
+      <% if(!full) { %><a href="/hours">View all <%- icon('next') %></a>
+      <% } else if(drafts) { %><small><%= drafts %> private <%= drafts===1?'draft':'drafts' %></small><% } %>
+    </div>
+    <% if(list.length) { %>
+    <div class="sheet">
+      <table class="log">
+        <thead><tr><th>Activity</th><th>Service date</th><th>Duration</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+        <% for(const row of list) { const draft=row.status==='draft'; %>
+          <tr>
+            <th scope="row"><a href="/<%= draft?'hours':'records' %>/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a></th>
+            <td><%= serviceDate(row.service_date) %></td>
+            <td class="time"><%= row.minutes == null ? '—' : durationLabel(row.minutes) %></td>
+            <td><span class="badge <%= row.status %>"><%= row.status==='correction'?'Correction needed':row.status %></span></td>
+            <td><div class="actions">
+              <% if(['draft','pending','correction'].includes(row.status)) { %>
+                <a class="plain" href="/hours/<%= row.id %>"><%- icon('edit') %>Edit</a>
+              <% } %>
+              <% if(draft || row.status==='pending') { %><%- include('delete',{item:row,compact:true}) %><% } %>
+            </div></td>
+          </tr>
+        <% } %>
+        </tbody>
+      </table>
+    </div>
+    <% } else { %>
+    <div class="empty sheet"><%- icon('document') %><strong>No hours recorded yet.</strong>
+      <p>Log your first activity to save a draft or send it for review.</p>
+      <a href="/hours/new">Add an activity <%- icon('next') %></a>
+    </div>
     <% } %>
-  </ul>
-<% } else { %><p>No hours recorded yet.</p><% } %>
+  </section>
+  <% if(updates.length) { %>
+    <section><div class="section-title"><h2>Review updates</h2></div>
+    <div class="timeline">
+    <% for(const item of full ? updates : updates.slice(0,3)) { %>
+      <article>
+        <span class="badge <%= item.status %>"><%= item.status==='pending'?'Adjusted':item.status %></span>
+        <a href="/records/<%= item.entry %>"><%= JSON.parse(item.details).activity %></a>
+        <% if(item.reason){ %><p><%= item.reason %></p><% } %>
+        <small><%= new Date(item.updated).toLocaleString('en',{timeZone:org.zone,dateStyle:'medium',timeStyle:'short'}) %></small>
+      </article>
+    <% } %>
+    </div></section>
+  <% } %>
+</div>
+<% if(!full && !staff) { %><p class="membership"><%- icon('check') %><span>Membership confirmed</span> · <%= user.chapter %></p><% } %>

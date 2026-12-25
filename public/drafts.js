@@ -9,6 +9,7 @@ form.addEventListener('change', syncMode);
 
 if (form.dataset.state === 'draft') {
   const label = form.querySelector('[role=status]');
+  const remove = document.querySelector('.remove-entry');
   let timer, pending, dirty = false, leaving = false;
   async function save() {
     if (pending || leaving) return;
@@ -22,6 +23,9 @@ if (form.dataset.state === 'draft') {
       const { revision } = await response.json();
       if (revision !== Number(form.elements.revision.value) + 1) throw new Error();
       form.elements.revision.value = revision;
+      remove.elements.revision.value = revision;
+      remove.querySelector('strong').textContent = body.get('activity').trim() || 'Untitled draft';
+      remove.closest('[data-delete-entry]').hidden = false;
       if (!dirty) label.textContent = form.elements.proof.files.length ? 'Text saved. Save draft to upload selected files.' : 'Draft saved privately.';
     }).catch(() => {
       label.textContent = 'Could not confirm save. Check My hours before retrying.';
@@ -39,17 +43,19 @@ if (form.dataset.state === 'draft') {
     timer = setTimeout(save, 650);
   }
   form.addEventListener('input', schedule);
-  form.addEventListener('submit', async event => {
-    if (leaving) return;
+  async function finish(event) {
+    if (leaving) return event.preventDefault();
     clearTimeout(timer);
     leaving = true;
     if (pending) {
       event.preventDefault();
       await pending;
       leaving = false;
-      form.requestSubmit(event.submitter);
+      event.target.requestSubmit(event.submitter);
     }
-  });
+  }
+  form.addEventListener('submit',finish);
+  remove.addEventListener('submit',finish);
   window.addEventListener('beforeunload', event => {
     if (!leaving && (dirty || pending)) {
       event.preventDefault();

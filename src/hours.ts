@@ -28,9 +28,24 @@ export function duration(data: Fields) {
 }
 
 export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T) {
-  const find = (id:string, member:number) => db.prepare('SELECT * FROM hours WHERE id=? AND member=?').get(id,member);
+  const find = (id:string, member:number) => db.prepare("SELECT * FROM hours WHERE id=? AND member=? AND status!='deleted'").get(id,member);
   return {
     find,
+    remove(id:string, member:number, revision:number) {
+      return transaction(()=>{
+        const row=find(id,member);
+        if (!row) return 404;
+        if (row.revision!==revision || !['pending','draft'].includes(String(row.status))) return 409;
+        // Reserve the UUID against stale autosaves. Keep committed review history for audit.
+        db.prepare('DELETE FROM evidence WHERE entry=?').run(id);
+        db.prepare('DELETE FROM private_notes WHERE entry=?').run(id);
+        db.prepare(`UPDATE hours SET status='deleted', minutes=NULL, activity='', service_date='',
+          details='{}', revision=revision+1, updated=? WHERE id=?`).run(Date.now(),id);
+        db.prepare('INSERT INTO audit(actor,action,chapter_id) VALUES(?,?,?)')
+          .run(member,'delete_'+row.status,row.chapter);
+        return 200;
+      });
+    },
     review:reviews(db,transaction),
     configure(actor:User,files:number,mb:number,required:boolean,self:boolean,daily:number,deadline:number) {
       transaction(()=>{
@@ -115,6 +130,15 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
   app.get('/hours/new',(_req,res)=>{
     if (!res.locals.user) return res.redirect('/login');
     res.redirect('/hours/'+randomUUID()+'?new=1');
+  });
+  app.post('/hours/:id/delete',(req,res)=>{
+    const {user,session}=res.locals;
+    if (!user) return res.sendStatus(403);
+    const result=store.remove(req.params.id,user.id,Number(req.body.revision));
+    if(result===404) return res.sendStatus(404);
+    if(result===409) return res.status(409).render('conflict',{back:'/hours',label:'My hours'});
+    session.notice='Entry deleted.';
+    res.redirect(303,'/hours');
   });
   app.route('/hours/:id').all(async (req,res)=>{
     const {user,org,session} = res.locals;

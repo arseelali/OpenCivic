@@ -17,7 +17,7 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
       (user.role!=='chapter_officer'||user.chapter_id===row.chapter);
   }
   function get(id:string,user:User) {
-    const row = db.prepare(base+' WHERE h.id=?').get(id);
+    const row = db.prepare(base+" WHERE h.id=? AND h.status!='deleted'").get(id);
     return row && (row.member===user.id || allowed(user,row)) ? row : undefined;
   }
   return {
@@ -40,13 +40,13 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
     notices(user:User) {
       return db.prepare(`SELECT h.entry,h.updated,h.status,h.details,d.reason FROM hour_history h
         JOIN hours e ON e.id=h.entry JOIN decisions d ON d.entry=h.entry AND d.revision=h.revision
-        WHERE e.member=? AND d.action IN ('approve','reject','correct','revoke','adjust')
+        WHERE e.member=? AND e.status!='deleted' AND d.action IN ('approve','reject','correct','revoke','adjust')
         ORDER BY h.updated DESC, h.revision DESC`).all(user.id);
     },
     report(user:User, scope:boolean) {
       const rows=db.prepare(base+(scope
-        ? " WHERE h.status!='draft' AND (?!='chapter_officer' OR h.chapter=?)"
-        : " WHERE h.member=? AND h.status!='draft'")+' ORDER BY h.service_date DESC')
+        ? " WHERE h.status NOT IN ('draft','deleted') AND (?!='chapter_officer' OR h.chapter=?)"
+        : " WHERE h.member=? AND h.status NOT IN ('draft','deleted')")+' ORDER BY h.service_date DESC')
         .all(...(scope?[user.role,user.chapter_id]:[user.id]));
       const lines=[['Member','Chapter','Date','Activity','Status','Minutes','Approved minutes']];
       for(const row of rows) lines.push([row.member_name,row.chapter_name,row.service_date,row.activity,
@@ -67,8 +67,27 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
       return db.prepare(base+` WHERE h.status IN ('approved','rejected','revoked')
         AND (?!='chapter_officer' OR h.chapter=?) ORDER BY h.updated DESC`).all(user.role,user.chapter_id);
     },
-    notes:(id:string)=>db.prepare(`SELECT n.*,a.name FROM private_notes n JOIN accounts a
+    notes:(id:string)=>db.prepare(`SELECT n.rowid AS id,n.*,a.name FROM private_notes n JOIN accounts a
       ON n.actor=a.id WHERE entry=? ORDER BY n.updated DESC`).all(id),
+    changeNote(id:string,user:User,input:unknown) {
+      return transaction(()=>{
+        const row=get(id,user);
+        if(!row || row.member===user.id || !allowed(user,row)) return 403;
+        const parsed=z.object({
+          action:z.enum(['edit','delete']), note:z.coerce.number().int().positive(),
+          updated:z.coerce.number().int().positive(), body:z.string().trim().max(1500).optional(),
+        }).safeParse(input);
+        if(!parsed.success) return 422;
+        const {action,note,updated,body}=parsed.data;
+        if(action==='edit' && !body) return 422;
+        const where=' WHERE entry=? AND actor=? AND rowid=? AND updated=?';
+        const keys=[id,user.id,note,updated];
+        const result=action==='edit'
+          ? db.prepare('UPDATE private_notes SET body=?, updated=?'+where).run(body!,Math.max(Date.now(),updated+1),...keys)
+          : db.prepare('DELETE FROM private_notes'+where).run(...keys);
+        return result.changes ? 200 : 409;
+      });
+    },
     history:(id:string)=>db.prepare(`SELECT h.*,a.name,d.action,d.reason,d.before_minutes,d.after_minutes
       FROM hour_history h JOIN accounts a ON h.actor=a.id LEFT JOIN decisions d
       ON d.entry=h.entry AND d.revision=h.revision WHERE h.entry=? ORDER BY h.revision DESC`).all(id),
@@ -142,18 +161,32 @@ export function mountReview(app:Express, review:ReturnType<typeof reviews>) {
     const id=req.params.id;
     const officer=user.role!=='member' && row.status!=='draft';
     const privateAccess=officer && row.member!==user.id;
-    res.render('record',{row,data:JSON.parse(row.details),officer,privateAccess,warnings:review.warnings(row),
+    const filter=officer && typeof req.query.review==='string' ? req.query.review : null;
+    res.render('record',{row,filter,data:JSON.parse(row.details),officer,privateAccess,warnings:review.warnings(row),
       history:review.history(id),notes:privateAccess?review.notes(id):[],notice:session.notice});
     delete session.notice;
+  });
+  app.post('/records/:id/notes',(req,res)=>{
+    const {user,session}=res.locals;
+    if(!user) return res.sendStatus(403);
+    const result=review.changeNote(req.params.id,user,req.body);
+    if(result===409) return res.status(409).render('conflict',{back:'/records/'+req.params.id,label:'Reload entry'});
+    if(result!==200) return res.sendStatus(result);
+    session.notice=req.body.action==='edit'?'Private note updated.':'Private note deleted.';
+    res.redirect(303,'/records/'+req.params.id+reviewQuery(req.query.review)+'#notes');
   });
   app.post('/records/:id',(req,res)=>{
     const {user,session}=res.locals;
     if(!user) return res.sendStatus(403);
     const result=review.decide(req.params.id,user,req.body);
     if(result===403) return res.sendStatus(403);
-    if(result!==200) return res.status(result).send(result===409?
-      'This entry changed. Reopen it before reviewing.':'Check the reason and adjusted minutes. Go back to correct them.');
-    session.notice='Saved to this entry.';
-    res.redirect(303,'/records/'+req.params.id);
+    if(result===409) return res.status(409).render('conflict',{back:'/records/'+req.params.id,label:'Reload entry'});
+    if(result!==200) return res.status(result).send('Check the reason and adjusted minutes. Go back to correct them.');
+    session.notice=req.body.action==='note'?'Private note added.':'Saved to this entry.';
+    res.redirect(303,'/records/'+req.params.id+reviewQuery(req.query.review));
   });
+}
+
+function reviewQuery(filter:unknown) {
+  return typeof filter==='string'?'?review='+encodeURIComponent(filter):'';
 }

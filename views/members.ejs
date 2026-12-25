@@ -1,38 +1,48 @@
 <%- include('head', {title:'Members'}) %>
 <%- include('workspace') %>
-  <h1>Members</h1>
-  <p><%= org.name %> · <%= user.role === 'chapter_officer' ? user.chapter : 'All chapters' %></p>
-  <% if(notice) { %><p role="status"><%= notice %></p><% } %>
-  <ul>
-    <% for(const person of roster) { %>
-      <li>
-        <div class="person"><strong><%= person.name %></strong>
-          <small><%= person.email %></small>
-          <small><%= person.chapter %> · <%= roles[person.role] %></small>
-        </div>
-        <% if(person.id !== user.id && person.role !== 'operator' &&
-          (user.role === 'operator' || (user.role === 'org_officer' && person.role !== 'org_officer'))) { %>
-          <details>
-            <summary>Change role</summary>
-            <form method="post" action="/roles" class="stack">
-              <input type="hidden" name="csrf" value="<%= csrf %>">
-              <input type="hidden" name="id" value="<%= person.id %>">
-              <label>New role for <%= person.name %>
-                <select name="role" required>
-                  <option value="">Choose a role</option>
-                  <% for(const role of ['member','chapter_officer','org_officer']) {
-                    if(role !== person.role && (role !== 'org_officer' || user.role === 'operator')) { %>
-                      <option value="<%= role %>"><%= roles[role] %></option>
-                  <% }} %>
-                </select>
-              </label>
-              <p>Chapter officers manage their own chapter. Organization officers can access every chapter. Saving signs this person out.</p>
-              <button>Save role</button>
-            </form>
-          </details>
-        <% } %>
-      </li>
-    <% } %>
-  </ul>
-</main>
-<%- include('foot') %>
+<div class="page-title">
+  <div><span class="eyebrow"><%= user.role==='chapter_officer'?user.chapter:'All chapters' %></span>
+  <h1>Members</h1><p><%= roster.length %> <%= roster.length===1?'person':'people' %></p></div>
+  <label class="search"><%- icon('search') %><span class="sr-only">Search members</span>
+    <input type="search" data-filter placeholder="Name, email, chapter or role">
+  </label>
+</div>
+<div class="sheet">
+  <table>
+    <thead><tr><th>Member</th><th>Chapter</th><th>Role</th><th><span class="sr-only">Actions</span></th></tr></thead>
+    <tbody>
+      <% for(const person of roster) { %>
+        <tr data-item="<%= [person.name,person.email,person.chapter,roles[person.role]].join(' ') %>">
+          <th scope="row"><div class="identity"><span class="avatar" aria-hidden="true"><%= Array.from(person.name)[0] %></span>
+            <div><%= person.name %><%= person.id===user.id?' (you)':'' %><small><%= person.email %></small></div></div></th>
+          <td><%= person.chapter %></td><td><%= roles[person.role] %></td>
+          <td>
+            <% if(person.id!==user.id && person.role!=='operator' &&
+              (user.role==='operator' || (user.role==='org_officer' && person.role!=='org_officer'))) { %>
+              <div class="actions"><button class="secondary" data-open="role-<%= person.id %>">Change role</button></div>
+              <dialog id="role-<%= person.id %>" aria-labelledby="title-<%= person.id %>">
+                <form method="post" action="/roles" class="stack">
+                  <h2 id="title-<%= person.id %>">Change role for <%= person.name %></h2>
+                  <p><%= person.email %><br><%= roles[person.role] %> · <%= person.chapter %></p>
+                  <input type="hidden" name="csrf" value="<%= csrf %>">
+                  <input type="hidden" name="id" value="<%= person.id %>">
+                  <fieldset class="choices">
+                    <legend>New role</legend>
+                    <% for(const [role,access] of [['member','Track personal hours only.'],['chapter_officer','View the roster and review hours in this chapter.'],['org_officer','Access members and hours in every chapter.']]) {
+                      if(role!==person.role && (role!=='org_officer' || user.role==='operator')) { %>
+                        <label><input type="radio" name="role" required value="<%= role %>"><span><%= roles[role] %><small><%= access %></small></span></label>
+                    <% }} %>
+                  </fieldset>
+                  <p>Saving signs this person out.</p>
+                  <div class="actions"><button type="button" class="plain" data-close>Cancel</button><button>Save role</button></div>
+                </form>
+              </dialog>
+            <% } %>
+          </td>
+        </tr>
+      <% } %>
+    </tbody>
+  </table>
+  <p class="empty" hidden data-no-results>No members match. Try another name or clear the search.</p>
+</div>
+</main><%- include('foot') %>

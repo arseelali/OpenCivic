@@ -1,8 +1,12 @@
-<% for (const file of files) { %>
-  <a href="/evidence/<%= file.id %>" download><%= file.filename %></a>
-  <% if(/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.filename)) { %>
-    <details><summary>Preview <%= file.filename %></summary>
-      <img loading="lazy" style="max-width:100%" src="/evidence/<%= file.id %>?preview=1" alt="Evidence: <%= file.filename %>">
-    </details>
-  <% } %>
+<% for(const file of files) { %>
+  <div class="between file">
+    <a href="/evidence/<%= file.id %>" download><%- icon('download') %> <%= file.filename %></a>
+    <% if(/\.(png|jpe?g|webp|gif|avif|bmp)$/i.test(file.filename)) { %>
+      <button type="button" class="secondary" data-open="preview-<%= file.id %>">Preview</button>
+      <dialog class="preview" id="preview-<%= file.id %>" aria-label="Evidence preview">
+        <div class="between"><strong><%= file.filename %></strong><button class="plain" type="button" data-close>Close</button></div>
+        <img loading="lazy" src="/evidence/<%= file.id %>?preview=1" alt="Evidence for this activity">
+      </dialog>
+    <% } %>
+  </div>
 <% } %>

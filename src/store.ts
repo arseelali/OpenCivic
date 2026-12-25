@@ -167,8 +167,8 @@ export function openStore(directory: string) {
         coalesce(sum(minutes) FILTER(WHERE status='approved'),0) approved,
         coalesce(sum(minutes) FILTER(WHERE status='pending'),0) pending
         FROM hours WHERE member=?`).get(member);
-      const entries = db.prepare(`SELECT id, activity, status, minutes, service_date
-        FROM hours WHERE member=? ORDER BY updated DESC`).all(member);
+      const entries = db.prepare(`SELECT id, activity, status, minutes, service_date, revision
+        FROM hours WHERE member=? AND status!='deleted' ORDER BY updated DESC`).all(member);
       return { totals, entries };
     },
     close: () => db.close(),

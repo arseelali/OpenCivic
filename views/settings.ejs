@@ -1,10 +1,16 @@
 <%- include('head', {title:'Settings'}) %>
 <%- include('workspace') %>
-  <h1>Organization settings</h1>
-  <p>These settings apply to every chapter.</p>
-  <% if(notice) { %><p role="status"><%= notice %></p><% } %>
-  <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
-  <form action="/settings" method="post" class="stack">
+<div class="page-title"><div><span class="eyebrow">Server operator</span><h1>Organization settings</h1><p>Changes apply to every chapter.</p></div></div>
+<% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
+<div class="settings-layout">
+  <nav aria-label="Settings sections">
+    <a href="#general">General</a><a href="#rules">Hour rules</a><a href="#categories">Categories</a>
+    <a href="#access">Recovery &amp; ownership</a>
+  </nav>
+  <div class="sections">
+  <section id="general" class="sheet panel stack">
+    <h2>General</h2>
+    <form action="/settings" method="post" class="stack">
     <input type="hidden" name="csrf" value="<%= csrf %>">
     <label>Organization name<input name="organization" value="<%= org.name %>" maxlength="100" required></label>
     <label>Time zone<select name="zone">
@@ -12,33 +18,44 @@
     </select></label>
     <button>Save settings</button>
   </form>
-  <h2>Volunteer hour rules</h2>
-  <form class="entry" action="/hour-policy" method="post">
-    <input type="hidden" name="csrf" value="<%= csrf %>">
-    <label>Submission deadline in days<input type="number" min="0" max="3650" name="deadline" required value="<%= policy.deadline %>"></label>
-    <label>Daily warning threshold in minutes<input type="number" min="0" max="1440" name="daily" required value="<%= policy.daily %>"></label>
-    <small>Zero disables each rule. Exceeding the daily threshold flags the entry for review.</small>
-    <label><input type="checkbox" name="self" <%= policy.self_approve?'checked':'' %>> Allow officer self-approval</label>
-    <label><input type="checkbox" name="required" <%= policy.required?'checked':'' %>> Require evidence</label>
-    <div class="pair">
+  </section>
+  <section id="rules" class="sheet panel stack">
+    <h2>Volunteer hour rules</h2>
+    <form class="stack" action="/hour-policy" method="post">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <div class="pair">
+        <label>Submission deadline in days<input type="number" min="0" max="3650" name="deadline" required value="<%= policy.deadline %>"></label>
+        <label>Daily warning threshold in minutes<input type="number" min="0" max="1440" name="daily" required value="<%= policy.daily %>"></label>
+      </div>
+      <small>Set either value to zero to turn it off. Entries over the daily threshold can still be submitted.</small>
+      <label><input type="checkbox" name="self" <%= policy.self_approve?'checked':'' %>> Allow officer self-approval</label>
+      <h3>Attachments</h3>
+      <label><input type="checkbox" name="required" <%= policy.required?'checked':'' %>> Require evidence</label>
+      <div class="pair">
       <label>Files per entry<input type="number" name="files" min="1" max="10" required value="<%= policy.files %>"></label>
       <label>MB per file<input type="number" name="mb" min="1" max="25" required value="<%= policy.mb %>"></label>
     </div>
     <small>Combined limit up to 100 MB.</small>
     <button>Save hour rules</button>
   </form>
-  <h2>Activity categories</h2>
+  </section>
+  <section id="categories" class="sheet panel stack">
+    <h2>Activity categories</h2>
   <p><%= categories.join(' · ') || 'No categories yet.' %></p>
   <form class="add" action="/categories" method="post">
     <input type="hidden" name="csrf" value="<%= csrf %>">
     <label>New category<input name="category" maxlength="70" required></label>
     <button>Add category</button>
   </form>
-  <h2>Password recovery</h2>
+  </section>
+  <section id="access" class="sheet panel stack">
+    <h2>Password recovery</h2>
   <p><%= mailEnabled ? 'SMTP configured. Verify delivery before inviting members.' : 'Email recovery is off. Configure SMTP on the server to enable it.' %></p>
-  <details class="transfer">
-    <summary>Transfer server ownership</summary>
-    <% const candidates = roster.filter(person => person.role === 'org_officer'); %>
+    <h3>Server ownership</h3>
+    <button class="secondary danger" data-open="transfer">Transfer server ownership</button>
+    <dialog id="transfer" aria-label="Transfer server ownership">
+      <div class="between section-title"><h2>Transfer ownership</h2><button class="plain" data-close>Cancel</button></div>
+      <% const candidates = roster.filter(person => person.role === 'org_officer'); %>
     <% if(!candidates.length) { %>
       <p>First appoint an organization officer in <a href="/members">Members</a>.</p>
     <% } else { %>
@@ -55,6 +72,8 @@
         <button>Confirm ownership transfer</button>
       </form>
     <% } %>
-  </details>
-</main>
-<%- include('foot') %>
+    </dialog>
+  </section>
+  </div>
+</div>
+</main><%- include('foot') %>

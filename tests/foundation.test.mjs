@@ -181,6 +181,73 @@ async function submission(t) {
   await member('/hours/'+id,{activity:'Cleanup',description:'Park',date:'2025-01-01',minutes:45,action:'submit',revision:0});
   return {site,admin,member,path:'/records/'+id};
 }
+test('deletion requires the current owner revision, removes evidence and excludes deleted work everywhere',async t=>{
+  const {admin,member,path}=await submission(t);
+  const entry=path.replace('/records/','/hours/');
+  const form=new FormData();
+  for(const [key,value] of Object.entries({activity:'Cleanup',date:'2025-01-01',description:'Park',minutes:45,revision:1,action:'submit'})) form.set(key,value);
+  form.set('proof',new Blob(['%PDF-1.4 proof']),'proof.pdf');
+  await member(entry,form);
+  const file=(await admin(path)).match(/href="(\/evidence\/[^"]+)/)[1];
+  await admin(path,{revision:2,action:'adjust',minutes:30,reason:'Timing changed'});
+  await admin(path,{revision:3,action:'note',reason:'Review later'});
+  await admin(entry+'/delete',{revision:3},404);
+  await member(entry+'/delete',{revision:2},409);
+  await member(entry+'/delete',{revision:3,csrf:''},403);
+  assert.match(await member('/hours'),/Timing changed/);
+  await member(entry+'/delete',{revision:3});
+  for(const who of [admin,member]) {
+    await who(path,null,404);
+    await who(file,null,404);
+  }
+  for(const url of ['/','/hours','/hours.csv']) assert.doesNotMatch(await member(url),/Cleanup|Timing changed|0 h 30 min/);
+  for(const url of ['/review','/review.csv']) assert.doesNotMatch(await admin(url),/Cleanup/);
+  await admin(path,{action:'approve',revision:3},403);
+  await member(entry,null,404);
+  await member(entry,{revision:0,action:'auto',activity:'From stale tab'},409);
+  const draft='/hours/'+crypto.randomUUID();
+  await member(draft,{revision:0,action:'draft',activity:'Not ready'});
+  await member(draft+'/delete',{revision:1});
+  await member(draft+'/delete',{revision:1},404);
+  await member(draft,{revision:1,action:'auto',activity:'Stale'},409);
+  assert.doesNotMatch(await member('/hours'),/Not ready|Stale/);
+});
+
+test('private notes require their author, reviewer access and a matching version',async t=>{
+  const {site,admin,member,path}=await submission(t);
+  const other=client(site);
+  const code=(await admin('/')).match(/<code>([^<]+)/)[1];
+  const credentials={...account,email:'officer@example.org'};
+  await other('/join');
+  await other('/join',{...credentials,code});
+  await admin('/roles',{id:3,role:'org_officer'});
+  await other('/login');
+  await other('/login',credentials);
+  await other('/');
+  await admin(path,{revision:1,action:'note',reason:'First version'});
+  const version=async()=> {
+    const html=await admin(path);
+    return {note:html.match(/name="note" value="(\d+)"/)[1],updated:html.match(/name="updated" value="(\d+)"/)[1]};
+  };
+  const note=await version();
+  const endpoint=path+'/notes';
+  const edit={...note,action:'edit',body:'Changed note'};
+  assert.doesNotMatch(await other(path),/Edit note|Delete note/);
+  await other(endpoint,edit,409);
+  await other(endpoint,{...note,action:'delete'},409);
+  await member(endpoint,edit,403);
+  await admin(endpoint,{...edit,body:' '},422);
+  await admin(endpoint,edit);
+  await admin(endpoint,{...note,action:'delete'},409);
+  assert.match(await other(path),/Changed note/);
+  assert.doesNotMatch(await member(path),/Changed note|First version/);
+  await admin(endpoint,{...await version(),action:'delete'});
+  assert.doesNotMatch(await other(path),/First version|Changed note/);
+  await admin(path,{action:'approve',revision:1});
+  await member(path.replace('/records/','/hours/')+'/delete',{revision:2},409);
+  assert.match(await member('/hours.csv'),/"approved","45","45"/);
+});
+
 test('scoped individual review, transparent adjustments and private notes', async t=>{
   const {admin,member,path}=await submission(t);
   assert.match(await admin('/review'),/Cleanup/);

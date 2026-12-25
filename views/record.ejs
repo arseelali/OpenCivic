@@ -1,48 +1,95 @@
 <%- include('head',{title:row.activity}) %>
 <%- include('workspace') %>
-<h1><%= row.activity %></h1>
-<p><%= row.member_name %> · <%= row.chapter_name %></p>
-<% if(notice) { %><p role="status"><%= notice %></p><% } %>
-<section class="summary"><strong><%= row.minutes %> min</strong><%= row.service_date %> · <%= row.status %></section>
-<p><%= data.description %></p>
-<% if(['pending','appealed','escalated'].includes(row.status)) { %><p class="error"><%= warnings.join(' ') %></p><% } %>
-<p><%= [data.category,data.location,data.supervisor,data.start && data.end ? data.start+' – '+data.end:''].filter(Boolean).join(' · ') %></p>
-<%- include('files') %>
-<% if(row.member===user.id && ['pending','correction'].includes(row.status)) { %>
-<nav><a href="/hours/<%= row.id %>">Edit submission</a></nav>
-<% } %>
-<% const actions=[];
-if(officer && row.status==='pending' && (row.member!==user.id || policy.self_approve))
- actions.push(['approve',row.member===user.id?'Approve my own hours':'Approve'],['adjust','Adjust minutes'],['correct','Request correction'],['reject','Reject']);
-if(row.member===user.id && ['rejected','revoked'].includes(row.status)) actions.push(['appeal','Appeal decision']);
-if(officer && (privateAccess || policy.self_approve)) {
-  if(row.status==='approved') actions.push(['revoke','Revoke approval']);
-  if((row.status==='appealed' && user.role==='org_officer') ||
-     (['appealed','escalated'].includes(row.status) && user.role==='operator')) {
-    actions.push(['approve','Approve hours'],['reject','Deny appeal']);
-    if(user.role==='org_officer') actions.push(['escalate','Refer to operator']);
-  }
-}
-if(privateAccess) actions.push(['note','Add private note']);
-for(const [action,label] of actions) { %>
-<details class="decision">
-<summary><%= label %></summary>
-<form class="entry" method="post">
-<input type="hidden" name="csrf" value="<%= csrf %>">
-<input type="hidden" name="revision" value="<%= row.revision %>">
-<% if(action==='adjust') { %><label>New duration in minutes<input type="number" name="minutes" min="1" max="1440" required></label><% } %>
-<% if(action!=='approve') { %><label><%= action==='note'?'Private note for reviewers':'Reason visible to member' %><textarea name="reason" maxlength="1500" required></textarea></label><% } %>
-<button name="action" value="<%= action %>"><%= label %> · <%= row.minutes %> min</button>
-</form></details>
-<% } %>
-<% if(privateAccess && notes.length) { %><h2>Private notes</h2>
-<% for(const note of notes) { %><p><%= note.name %> · <%= note.body %></p><% }} %>
-<h2>History</h2>
-<ul><% for(const event of history) { %>
-<li><div><strong><%= event.action || event.status %></strong> · <%= event.name %>
-<% const prior=JSON.parse(event.details); %>
-<small><%= prior.activity %> · <%= prior.description %></small>
-<% if(event.action==='adjust') { %> · <%= event.before_minutes %> → <%= event.after_minutes %> min<% } %>
-<small><%= new Date(event.updated).toLocaleString('en',{timeZone:org.zone}) %> · <%= org.zone %></small><p><%= event.reason %></p></div></li>
-<% } %></ul>
+<% const own=row.member===user.id, reviewing=!own || filter!==null;
+   const actions=[];
+   if(officer && row.status==='pending' && (!own || policy.self_approve))
+     actions.push(['approve',own?'Approve my own hours':'Approve'],['adjust','Adjust minutes'],['correct','Request correction'],['reject','Reject']);
+   if(own && ['rejected','revoked'].includes(row.status)) actions.push(['appeal','Appeal decision']);
+   if(officer && (!own || policy.self_approve)) {
+     if(row.status==='approved') actions.push(['revoke','Revoke approval']);
+     if((row.status==='appealed' && user.role==='org_officer') ||
+       (['appealed','escalated'].includes(row.status) && user.role==='operator')) {
+       actions.push(['approve','Approve hours'],['reject','Deny appeal']);
+       if(user.role==='org_officer') actions.push(['escalate','Refer to operator']);
+     }
+   }
+   const stamp=ms=>new Date(ms).toLocaleString('en',{timeZone:org.zone,dateStyle:'medium',timeStyle:'short'});
+%>
+<a class="back" href="<%= reviewing?'/review?q='+encodeURIComponent(filter||'')+'#item-'+row.id:'/hours' %>"><%- icon('back') %> <%= reviewing?'Review hours':'My hours' %></a>
+<div class="page-title">
+  <div><h1><%= row.activity %></h1><div class="actions"><p><%= row.member_name %> · <%= row.chapter_name %></p>
+    <span class="badge <%= row.status %>"><%= row.status %></span>
+  </div></div>
+</div>
+<div class="record-layout">
+  <div class="sheet panel sections">
+    <section class="summary">
+      <dl class="facts">
+        <div><dt>Duration</dt><dd class="time"><%= durationLabel(row.minutes) %></dd></div>
+        <div><dt>Service date</dt><dd><%= serviceDate(row.service_date) %></dd></div>
+        <% for(const [label,value] of [['Time',data.start && data.end && data.mode==='clock'?data.start+' – '+data.end:''],['Category',data.category],['Location',data.location],['Supervisor',data.supervisor]]) { if(value) { %>
+        <div><dt><%= label %></dt><dd><%= value %></dd></div>
+        <% }} %>
+      </dl>
+    </section>
+    <section><h2>Description</h2><p class="prose"><%= data.description %></p></section>
+    <% if(files.length) { %><section><h2>Evidence</h2><%- include('files') %></section><% } %>
+    <% if(['pending','appealed','escalated'].includes(row.status) && warnings.length) { %><p class="warning"><%= warnings.join(' ') %></p><% } %>
+    <% if(own && ['pending','correction','draft'].includes(row.status)) { %>
+      <div class="actions"><a class="secondary" href="/hours/<%= row.id %>"><%- icon('edit') %>Edit <%= row.status==='draft'?'draft':'submission' %></a>
+        <% if(row.status!=='correction') { %><%- include('delete',{item:row,compact:false}) %><% } %>
+      </div>
+    <% } %>
+  </div>
+  <% if(actions.length || privateAccess) { %>
+  <aside class="sections decisions">
+    <% if(actions.length) { %>
+    <section class="sheet panel stack">
+      <h2><%= actions[0][0]==='appeal'?'Your options':'Review decision' %></h2>
+      <div class="decision-actions">
+        <% for(const [action,label] of actions) {
+          const danger=['reject','revoke'].includes(action); %>
+          <button data-open="<%= action %>" class="<%= danger?'secondary danger':action==='approve' || action==='appeal'?'':'secondary' %>"><% if(action==='approve'){ %><%- icon('check') %><% } %><%= label %></button>
+          <dialog id="<%= action %>" aria-labelledby="title-<%= action %>">
+            <form class="stack" method="post">
+              <h2 id="title-<%= action %>"><%= label %></h2>
+              <input type="hidden" name="csrf" value="<%= csrf %>">
+              <input type="hidden" name="revision" value="<%= row.revision %>">
+              <p><strong><%= row.activity %></strong><br><%= row.member_name %> · <%= serviceDate(row.service_date) %> · <%= row.minutes %> min</p>
+              <% if(action==='adjust') { %>
+                <label>New duration in minutes<input type="number" name="minutes" min="1" max="1440" data-original="<%= row.minutes %>" required></label>
+                <small>This replaces the current duration and any clock times. The hours will still need approval.</small>
+              <% } %>
+              <% if(action!=='approve') { %>
+                <label><%= action==='appeal'?'Why should this be reconsidered?':'Reason visible to member' %><textarea name="reason" rows="4" maxlength="1500" required></textarea></label>
+              <% } %>
+              <div class="actions"><button type="button" class="plain" data-close autofocus>Cancel</button>
+                <button class="<%= danger?'destructive':'' %>" name="action" value="<%= action %>"><%= label %><%= action==='approve'?' · '+row.minutes+' min':'' %></button></div>
+            </form>
+          </dialog>
+        <% } %>
+      </div>
+    </section>
+    <% } %>
+    <% if(privateAccess) { %><%- include('notes',{stamp}) %><% } %>
+  </aside>
+  <% } %>
+  <section class="history">
+    <h2 class="section-title">History</h2>
+    <div class="timeline">
+      <% for(const event of history) {
+        const prior=JSON.parse(event.details);
+        const label=({adjust:'Minutes adjusted',correct:'Correction requested',appeal:'Appeal submitted',escalate:'Referred to operator'})[event.action] || (event.status==='pending'?'Submitted':event.status);
+      %>
+      <article>
+        <strong><span class="capital"><%= label %></span> · <%= event.name %></strong>
+        <small><%= stamp(event.updated) %> · <%= org.zone %></small>
+        <% if(event.action==='adjust') { %><strong><%= event.before_minutes %> → <%= event.after_minutes %> min</strong><% } %>
+        <% if(event.reason) { %><p><%= event.reason %></p><% } %>
+        <% if(history.length>1 && !event.action) { %><small><%= prior.activity %> · <%= prior.description %></small><% } %>
+      </article>
+      <% } %>
+    </div>
+  </section>
+</div>
 </main><%- include('foot') %>
