@@ -8,8 +8,11 @@
     </form>
   </header>
   <h1><%= org.name %></h1>
-  <p><%= user.name %> · <%= user.role === 'operator' ? 'Server operator' : 'Member' %> · <%= user.chapter %></p>
-  <% if(user.role === 'operator') { %>
+  <p><%= user.name %> · <%= roles[user.role] %> · <%= user.chapter %></p>
+  <% if(user.role !== 'member') { %>
+    <nav><a href="/members">Members</a>
+      <% if(user.role === 'operator') { %><a href="/settings">Settings</a><% } %>
+    </nav>
     <h2>Chapters</h2>
     <p>Share a join code privately to invite members to that chapter.</p>
     <% if(notice) { %><p role="status"><%= notice %></p><% } %>
@@ -30,11 +33,13 @@
       <% } %>
     </ul>
     <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
+    <% if(user.role === 'operator') { %>
     <form method="post" action="/chapters" class="add">
       <input type="hidden" name="csrf" value="<%= csrf %>">
       <label>New chapter name<input name="chapter" maxlength="100" required></label>
       <button>Add chapter</button>
     </form>
+    <% } %>
   <% } else { %>
     <h2>Membership confirmed</h2>
     <p>You’ve joined <strong><%= user.chapter %></strong>. Hour tracking is planned for the next milestone.</p>

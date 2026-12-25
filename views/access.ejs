@@ -1,6 +1,8 @@
 <%
 const initial = page === 'setup' || page === 'operator';
 const titles = { setup: 'Set up your organization', operator: 'Create your account', login: 'Sign in', join: 'Join a chapter' };
+titles.forgot = 'Request a reset code';
+titles.reset = 'Reset your password';
 const action = page === 'operator' ? '/setup/operator' : '/' + page;
 %>
 <%- include('head', {title: titles[page]}) %>
@@ -24,6 +26,7 @@ const action = page === 'operator' ? '/setup/operator' : '/' + page;
     <form action="<%= action %>" method="post" class="stack">
       <input type="hidden" name="csrf" value="<%= csrf %>">
       <h1><%= titles[page] %></h1>
+      <% if(notice) { %><p role="status"><%= notice %></p><% } %>
       <% if(page === 'operator') { %>
         <p>As the only server operator for <strong><%= session.setup.name %></strong>, you’ll manage chapters and server settings.</p>
       <% } %>
@@ -46,6 +49,26 @@ const action = page === 'operator' ? '/setup/operator' : '/' + page;
           </select>
         </label>
         <button>Continue <span aria-hidden="true">→</span></button>
+      <% } else if (page === 'forgot') { %>
+        <% if(mailEnabled) { %>
+          <label>Personal email<input type="email" name="email" autocomplete="email" required></label>
+          <button>Email reset code</button>
+        <% } else { %>
+          <p>Email recovery is off. Contact the server operator to configure email. Operators can use the local recovery command.</p>
+        <% } %>
+        <a href="/reset">I have a reset code</a>
+        <a href="/login">Back to sign in</a>
+      <% } else if (page === 'reset') { %>
+        <label>Personal email<small>Required for emailed codes. Leave blank for local operator recovery.</small>
+          <input type="email" name="email" value="<%= values.email %>" autocomplete="username">
+        </label>
+        <label>Reset code<small>Enter the six digits from your email or your local operator code. Codes expire after 15 minutes.</small>
+          <input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <%- include('passwords') %>
+        <button>Save new password</button>
+        <a href="/forgot">Request a new code</a>
+        <a href="/login">Back to sign in</a>
       <% } else { %>
         <% if(page === 'join') { %>
           <label>Chapter join code<input name="code" autocomplete="off" required></label>
@@ -61,6 +84,7 @@ const action = page === 'operator' ? '/setup/operator' : '/' + page;
         <button><%= page === 'operator' ? 'Finish setup' : titles[page] %></button>
         <% if(initial) { %><a href="/setup">Back to organization</a>
         <% } else if(page === 'login') { %><a href="/join">Join with a chapter code</a>
+          <a href="/forgot">Forgot password?</a>
         <% } else { %><a href="/login">Sign in instead</a><% } %>
       <% } %>
     </form>

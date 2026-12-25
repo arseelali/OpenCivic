@@ -98,6 +98,14 @@ footer { font-size: .85rem; padding: 1rem; }
 .home header { padding: 1rem 0; border-bottom: 1px solid var(--line); margin-bottom: 3rem; }
 .plain { color: var(--accent); background: none; padding: .25rem; }
 .home h2 { margin: 3rem 0 .6rem; }
+.home nav { display: flex; gap: 1.5rem; margin-top: 1.5rem; }
+.home .stack { margin-block: 1.5rem; }
+.home [role=status] { padding: 1rem 0; font-weight: 600; }
+.home .person { flex: 1 1 16rem; min-width: 0; }
+.home .person small { margin-top: .25rem; }
+.home details.transfer { border-top: 1px solid var(--line); margin: 2rem 0; }
+.transfer summary { color: var(--danger); }
+.home details .peek { margin: 0; width: 44px; }
 .home ul { padding: 0; margin: 1.5rem 0; }
 .home li { padding: 1rem 0; border-block-start: 1px solid var(--line); }
 .home li strong { flex: 1 0 10rem; }

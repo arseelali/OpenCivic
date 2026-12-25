@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
+import { DatabaseSync } from 'node:sqlite';
 
 function client(site) {
   let cookie = '';
@@ -30,6 +31,123 @@ const account = { name: 'Jordan', email: 'jordan@example.org',
   password: 'Fixture-password1', confirmation: 'Fixture-password1' };
 const org = { organization: 'Food & Friends', chapter: 'Central', zone: 'UTC' };
 
+async function install(t, deliver) {
+  const site = await fixture(deliver);
+  t.after(() => site.cleanup());
+  const admin = client(site);
+  await admin('/setup');
+  await admin('/setup', { ...org, key: site.key });
+  await admin('/setup/operator', account);
+  await admin('/');
+  return { site, admin };
+}
+
+test('officer boundaries, settings and atomic handover', async t => {
+  const { site, admin } = await install(t);
+  await admin('/chapters', { chapter: 'West' });
+  const [central, west] = [...(await admin('/')).matchAll(/<code>([^<]+)<\/code>/g)].map(m => m[1]);
+  async function join(name, code) {
+    const visit = client(site);
+    const email = name + '@example.org';
+    await visit('/join');
+    await visit('/join', { ...account, name, email, code });
+    await visit('/');
+    return { visit, login: async () => {
+      await visit('/login');
+      await visit('/login', {email, password: account.password});
+      return visit('/');
+    } };
+  }
+  const alex = await join('alex', central);
+  const maya = await join('maya', west);
+  await maya.visit('/members', null, 403);
+  await admin('/roles', { id:2, role:'org_officer' });
+  await alex.visit('/members', null, 403);
+  await alex.login();
+  assert.match(await alex.visit('/members'), /maya@example.org/);
+  await alex.visit('/roles', { id:3, role:'org_officer' }, 403);
+  await alex.visit('/roles', { id:3, role:'chapter_officer' });
+  const view = await maya.login();
+  assert.ok(view.includes(west) && !view.includes(central));
+  assert.doesNotMatch(await maya.visit('/members'), /alex@example.org/);
+  await maya.visit('/chapters/1/rotate', {}, 403);
+  await maya.visit('/chapters/2/rotate', {});
+  await maya.visit('/roles', { id:1, role:'member' }, 403);
+  await alex.visit('/settings', org, 403);
+  await admin('/settings', {organization:'New pantry', zone:'America/Chicago'});
+  assert.match(await admin('/settings'), /New pantry/);
+  await admin('/transfer', {id:2,password:'wrong'});
+  assert.match(await admin('/settings'), /Transfer failed/);
+  await admin('/transfer', {id:2,password:account.password});
+  await admin('/settings', null, 403);
+  await alex.visit('/settings', null, 403);
+  assert.match(await alex.login(), /Server operator/);
+  await alex.visit('/settings');
+  await admin('/login');
+  await admin('/login', account);
+  await admin('/settings', null, 403);
+});
+
+test('email and host recovery invalidate sessions and all outstanding codes', async t => {
+  const mail = [];
+  const { site, admin } = await install(t, async (to,message) => mail.push({to,...message}));
+  const visitor = client(site);
+  await visitor('/forgot');
+  await visitor('/forgot', {email:'unknown@example.org'});
+  assert.equal(mail.length, 0);
+  await visitor('/forgot', {email:account.email});
+  assert.equal(mail[0].to, account.email);
+  await visitor('/reset');
+  const local = spawnSync(process.execPath,['dist/recover.js'], {
+    env:{ ...process.env,DATA_DIR:site.directory }, encoding:'utf8',
+  });
+  assert.equal(local.status,0);
+  const code = local.stdout.trim().split(' ').at(-1);
+  const password = 'Pantry12';
+  const emailed = mail[0].text.match(/\b\d{6}\b/)[0];
+  const body = {email:account.email,code:emailed,password,confirmation:password};
+  await visitor('/reset', {...body,email:'different@example.org'}, 422);
+  assert.equal(mail.length,1);
+  await visitor('/reset', body);
+  assert.equal(mail[1].to, account.email);
+  assert.match(mail[1].subject,/password was changed/);
+  assert.match(mail[1].text,/reset your password immediately/);
+  assert.ok(!mail[1].text.includes(password) && !mail[1].text.includes(emailed));
+  await admin('/settings', null, 403);
+  await visitor('/reset', body, 422);
+  await visitor('/reset', {...body,code}, 422);
+  assert.equal(mail.length,2);
+  await visitor('/login', account, 401);
+  await visitor('/login', {email:account.email,password});
+  await visitor('/settings');
+});
+
+test('email code retries are bounded and repeated requests are throttled', async t => {
+  const mail = [];
+  const {site} = await install(t, async (_,message) => mail.push(message));
+  const visit = client(site);
+  await visit('/forgot');
+  await visit('/forgot', {email:account.email});
+  await visit('/forgot', {email:account.email});
+  assert.equal(mail.length,1);
+  const code = mail[0].text.match(/\b\d{6}\b/)[0];
+  const wrong = code === '000000' ? '000001' : '000000';
+  for (let i=0; i<5; i++) await visit('/reset', {...account,code:wrong},422);
+  await visit('/reset', {...account,code},422);
+  assert.equal(mail.length,1);
+});
+
+test('schema v1 upgrades without losing the operator', async t => {
+  const { site, admin } = await install(t);
+  const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
+  db.exec('DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.close();
+  await site.restart();
+  await admin('/login');
+  await admin('/login', account);
+  await admin('/settings');
+});
+
 test('first-run setup closes atomically, accounts persist and sessions expire on restart', async t => {
   const site = await fixture();
   t.after(() => site.cleanup());
@@ -41,7 +159,7 @@ test('first-run setup closes atomically, accounts persist and sessions expire on
   await a('/setup', { ...org, key: 'bad' }, 422);
   await a('/setup', { ...org, key: site.key });
   await b('/setup', { ...org, key: site.key });
-  for (const password of ['Ab2!', 'all-lowercase1', 'ALL-UPPERCASE1', 'No-number-here', 'NoSymbolsHere1']) {
+  for (const password of ['Abcdef1', 'all-lowercase1', 'ALL-UPPERCASE1', 'No-number-here']) {
     const error = await a('/setup/operator', { ...account, password, confirmation: password }, 422);
     assert.match(error, /Password requirements missing/);
     assert.ok(!error.includes(password));

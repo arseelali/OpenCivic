@@ -1,0 +1,39 @@
+<%- include('head', {title:'Members'}) %>
+<main class="home">
+  <header><%- include('brand') %><a href="/">Back to chapters</a></header>
+  <h1>Members</h1>
+  <p><%= org.name %> · <%= user.role === 'chapter_officer' ? user.chapter : 'All chapters' %></p>
+  <% if(notice) { %><p role="status"><%= notice %></p><% } %>
+  <ul>
+    <% for(const person of roster) { %>
+      <li>
+        <div class="person"><strong><%= person.name %></strong>
+          <small><%= person.email %></small>
+          <small><%= person.chapter %> · <%= roles[person.role] %></small>
+        </div>
+        <% if(person.id !== user.id && person.role !== 'operator' &&
+          (user.role === 'operator' || (user.role === 'org_officer' && person.role !== 'org_officer'))) { %>
+          <details>
+            <summary>Change role</summary>
+            <form method="post" action="/roles" class="stack">
+              <input type="hidden" name="csrf" value="<%= csrf %>">
+              <input type="hidden" name="id" value="<%= person.id %>">
+              <label>New role for <%= person.name %>
+                <select name="role" required>
+                  <option value="">Choose a role</option>
+                  <% for(const role of ['member','chapter_officer','org_officer']) {
+                    if(role !== person.role && (role !== 'org_officer' || user.role === 'operator')) { %>
+                      <option value="<%= role %>"><%= roles[role] %></option>
+                  <% }} %>
+                </select>
+              </label>
+              <p>Chapter officers manage their own chapter. Organization officers can access every chapter. Saving signs this person out.</p>
+              <button>Save role</button>
+            </form>
+          </details>
+        <% } %>
+      </li>
+    <% } %>
+  </ul>
+</main>
+<%- include('foot') %>

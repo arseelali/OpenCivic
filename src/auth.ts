@@ -25,8 +25,10 @@ export interface Session {
   csrf: string;
   expires: number;
   userId?: number;
+  revision?: number;
   setup?: Organization;
   notice?: string;
+  resetEmail?: string;
 }
 
 // Single-process v0.1 sessions. A restart deliberately signs everyone out.
@@ -36,10 +38,10 @@ export function sessions(secure: boolean) {
   const token = () => randomBytes(32).toString('hex');
   const lifetime = 8 * 3600 * 1000;
   const current = (req: Request) => parseCookie(req.headers.cookie ?? '')[cookie] ?? '';
-  function renew(req: Request, res: Response, userId?: number) {
+  function renew(req: Request, res: Response, userId?: number, revision = 0) {
     active.delete(current(req));
     const id = token();
-    const session = { csrf: token(), expires: Date.now() + lifetime, userId };
+    const session: Session = { csrf: token(), expires: Date.now() + lifetime, userId, revision };
     if (active.size >= 5000) active.delete(active.keys().next().value!);
     active.set(id, session);
     res.cookie(cookie, id, { secure, sameSite: 'lax', httpOnly: true, maxAge: lifetime });

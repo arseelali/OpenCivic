@@ -10,7 +10,8 @@ const live = resolve(process.env.DATA_DIR ?? 'data', 'opencivic.sqlite');
 const [source, target] = action === 'save' ? [live, resolve(file)] : [resolve(file), live];
 const db = new DatabaseSync(source, { readOnly: true });
 try {
-  if (db.prepare('PRAGMA user_version').get().user_version !== 1 ||
+  const version = db.prepare('PRAGMA user_version').get().user_version;
+  if (![1, 2].includes(version) ||
       !db.prepare('SELECT id FROM organization WHERE id=1').get() ||
       db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').get()) {
@@ -20,6 +21,10 @@ try {
   // Reserve a new destination exclusively so an existing file is never replaced.
   closeSync(openSync(target, 'wx', 0o600));
   db.prepare('VACUUM INTO ?').run(target);
+  if (version === 2) {
+    const copy = new DatabaseSync(target);
+    try { copy.exec('DELETE FROM resets'); } finally { copy.close(); }
+  }
   console.log('Database snapshot written to', target);
 } finally {
   db.close();

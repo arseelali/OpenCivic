@@ -4,22 +4,22 @@ import helmet from 'helmet';
 import { z } from 'zod';
 import { hash, matches, sessions } from './auth.ts';
 import { openStore } from './store.ts';
+import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
 const name = z.string().trim().min(1).max(100);
 const email = z.string().trim().max(254).pipe(z.email()).transform(s => s.toLowerCase());
 // The template passes these same patterns to the live checklist.
 const passwordRules = [
-  { label: '12–256 characters', pattern: /^.{12,256}$/u },
+  { label: '8–256 characters', pattern: /^.{8,256}$/u },
   { label: 'One uppercase letter', pattern: /\p{Lu}/u },
   { label: 'One lowercase letter', pattern: /\p{Ll}/u },
   { label: 'One number', pattern: /\p{Nd}/u },
-  { label: 'One symbol', pattern: /[\p{P}\p{S}]/u },
 ];
 const account = z.object({ name, email, password: z.string(), confirmation: z.string().optional() });
 const zones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 const setup = z.object({ organization: name, chapter: name, zone: z.enum(zones) });
 
-export function createApp(directory: string, secure = false) {
+export function createApp(directory: string, secure = false, deliver?: Delivery) {
   const db = openStore(directory);
   const auth = sessions(secure);
   const app = express();
@@ -31,7 +31,7 @@ export function createApp(directory: string, secure = false) {
   app.use('/assets', express.static('public'));
   app.use(express.urlencoded({ extended: false, limit: '12kb' }));
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
-  app.post(['/setup', '/setup/operator', '/login', '/join'], limit);
+  app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
 
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
@@ -40,8 +40,11 @@ export function createApp(directory: string, secure = false) {
       return res.status(403).send('This form expired. Reload the page and try again.');
     }
     const session = existing ?? auth.renew(req, res);
+    const user = session.userId ? db.user(session.userId) : undefined;
     res.locals = { session, csrf: session.csrf, org: db.organization(),
-      user: session.userId ? db.user(session.userId) : undefined,
+      user: user?.revision === session.revision ? user : undefined,
+      mailEnabled: Boolean(deliver), roster: [],
+      roles: {operator:'Server operator',org_officer:'Organization officer',chapter_officer:'Chapter officer',member:'Member'},
       zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
     next();
   });
@@ -50,7 +53,7 @@ export function createApp(directory: string, secure = false) {
     const { org, user, session } = res.locals;
     if (!org || !user) return res.redirect(org ? '/login' : '/setup');
     res.render('home', {
-      chapters: user.role === 'operator' ? db.chapters() : [],
+      chapters: db.chapters(user),
       notice: session.notice,
     });
     delete session.notice;
@@ -75,27 +78,54 @@ export function createApp(directory: string, secure = false) {
   app.get('/setup/operator', (_req, res) => res.locals.session.setup
     ? res.render('access', { page: 'operator' }) : res.redirect('/setup'));
 
-  app.use(['/login', '/join'], (_req, res, next) => {
+  app.use(['/login', '/join', '/forgot', '/reset'], (_req, res, next) => {
     if (!res.locals.org || res.locals.user) return res.redirect(303, '/');
     next();
   });
-  for (const page of ['login', 'join']) {
-    app.get('/' + page, (_req, res) => res.render('access', { page }));
+  for (const page of ['login', 'join', 'forgot', 'reset']) {
+    app.get('/' + page, (_req, res) => {
+      res.render('access', { page, notice: res.locals.session.notice,
+        values: page === 'reset' ? {email: res.locals.session.resetEmail} : {} });
+      delete res.locals.session.notice;
+    });
   }
-  app.post(['/setup/operator', '/join'], async (req, res) => {
+  app.post('/forgot', (req, res) => {
+    const parsed = email.safeParse(req.body.email);
+    res.locals.session.resetEmail = parsed.data;
+    if (deliver && parsed.success) {
+      const code = db.emailCode(parsed.data);
+      if (code) void deliver(parsed.data, resetMessage(code)).catch(() => console.error('Recovery email delivery failed.'));
+    }
+    res.locals.session.notice = 'If the address is registered and email is configured, a code is on its way.';
+    res.redirect(303, '/reset');
+  });
+  app.post(['/setup/operator', '/join', '/reset'], async (req, res) => {
     const initial = req.path === '/setup/operator';
+    const resetting = req.path === '/reset';
     const draft = res.locals.session.setup;
     if (initial && !draft) return res.redirect(303, '/setup');
-    const result = account.safeParse(req.body);
     const fail = (error: string) => res.status(422).render('access', {
-      page: initial ? 'operator' : 'join', values: req.body, error,
+      page: resetting ? 'reset' : initial ? 'operator' : 'join', values: req.body, error,
     });
-    if (!result.success) return fail('Enter your name, a valid email and both password fields.');
-    const { name, email, password, confirmation } = result.data;
+    const { password, confirmation } = req.body;
+    if (typeof password !== 'string') return fail('Enter a password.');
     const missing = passwordRules.filter(rule => !rule.pattern.test(password));
     if (missing.length) return fail('Password requirements missing: ' + missing.map(rule => rule.label).join(', ') + '.');
     if (password !== confirmation) return fail('Passwords do not match. Re-enter both passwords.');
-    const record = { name, email, passwordHash: await hash(password) };
+    if (resetting) {
+      const code = String(req.body.code ?? '').trim();
+      const address = email.safeParse(req.body.email).data;
+      if (code.length === 6 && !address) return fail('Enter the personal email that received your code.');
+      const recipient = db.reset(code, await hash(password), address);
+      if (!recipient) return fail('Invalid or expired code. Check your details or request a new code.');
+      delete res.locals.session.resetEmail;
+      if (deliver) void deliver(recipient, changedMessage).catch(() => console.error('Password change notification failed.'));
+      res.locals.session.notice = 'Password changed. Sign in with your new password.';
+      return res.redirect(303, '/login');
+    }
+    const result = account.safeParse(req.body);
+    if (!result.success) return fail('Enter your name, a valid email and both password fields.');
+    const record = { name: result.data.name, email: result.data.email, passwordHash: await hash(password) };
     const id = initial ? db.setup(draft, record) : db.join(record, String(req.body.code ?? '').trim());
     if (!id) {
       if (initial) return res.redirect(303, '/login');
@@ -111,7 +141,7 @@ export function createApp(directory: string, secure = false) {
     if (!valid || !row) return res.status(401).render('access', {
       page: 'login', values: req.body, error: 'Check your email and password and try again.',
     });
-    auth.renew(req, res, Number(row.id));
+    auth.renew(req, res, Number(row.id), Number(row.revision));
     res.redirect(303, '/');
   });
   app.post('/logout', (req, res) => {
@@ -126,13 +156,54 @@ export function createApp(directory: string, secure = false) {
   app.post('/chapters', operator, (req, res) => {
     const parsed = name.safeParse(req.body.chapter);
     if (!parsed.success || !db.addChapter(res.locals.user.id, parsed.data)) {
-      return res.status(422).render('home', { chapters: db.chapters(), error: 'Choose a unique chapter name.' });
+      return res.status(422).render('home', { chapters: db.chapters(res.locals.user), error: 'Choose a unique chapter name.' });
     }
     res.locals.session.notice = 'Chapter created.';
     res.redirect(303, '/');
   });
-  app.post('/chapters/:id/rotate', operator, (req, res) => {
+  const officer: RequestHandler = (_req, res, next) => {
+    if (!res.locals.user || res.locals.user.role === 'member') return res.sendStatus(403);
+    next();
+  };
+  app.get('/members', officer, (_req, res) => {
+    res.render('members', { roster: db.roster(res.locals.user), notice: res.locals.session.notice });
+    delete res.locals.session.notice;
+  });
+  app.post('/roles', officer, (req, res) => {
+    const role = z.enum(['org_officer','chapter_officer','member']).safeParse(req.body.role);
+    const id = Number(req.body.id);
+    if (!role.success || !Number.isSafeInteger(id) || !db.assign(res.locals.user,id,role.data)) return res.sendStatus(403);
+    res.locals.session.notice = 'Role updated. The member must sign in again.';
+    res.redirect(303, '/members');
+  });
+  app.get('/settings', operator, (_req, res) => {
+    res.render('settings', { roster: db.roster(res.locals.user), notice: res.locals.session.notice });
+    delete res.locals.session.notice;
+  });
+  app.post('/settings', operator, (req, res) => {
+    const input = setup.pick({ organization:true, zone:true }).safeParse(req.body);
+    if (!input.success) return res.status(422).render('settings', {
+      roster: db.roster(res.locals.user), error:'Enter a valid name and time zone.',
+    });
+    db.settings(res.locals.user, input.data.organization, input.data.zone);
+    res.locals.session.notice = 'Organization settings saved.';
+    res.redirect(303, '/settings');
+  });
+  app.post('/transfer', operator, async (req, res) => {
+    const { user } = res.locals;
+    const id = Number(req.body.id);
+    if (!Number.isSafeInteger(id) || !await matches(String(req.body.password), db.confirm(user)) ||
+        !db.assign(user,id,'operator')) {
+      res.locals.session.notice = 'Transfer failed. Check your password and selected officer.';
+      return res.redirect(303, '/settings');
+    }
+    auth.renew(req,res).notice = 'Operator transferred. Both accounts must sign in again.';
+    res.redirect(303, '/login');
+  });
+  app.post('/chapters/:id/rotate', officer, (req, res) => {
     const id = Number(req.params.id);
+    const actor = res.locals.user;
+    if (actor.role === 'chapter_officer' && id !== actor.chapter_id) return res.sendStatus(403);
     if (!Number.isSafeInteger(id) || !db.rotate(res.locals.user.id, id)) return res.sendStatus(404);
     res.locals.session.notice = 'Join code replaced. The old code has expired.';
     res.redirect(303, '/');

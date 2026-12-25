@@ -10,6 +10,7 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/server.js",
+    "recover": "node dist/recover.js",
     "dev": "node --watch src/server.ts",
     "test": "npm run build && node --test tests/*.test.mjs",
     "test:browser": "npm run build && playwright test onboarding.spec.mjs",
@@ -22,12 +23,14 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "nodemailer": "^11.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@types/express": "^5.0.6",
     "@types/node": "^24.19.5",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^6.0.3"
   }
 }

@@ -1,6 +1,12 @@
 services:
   opencivic:
     build: .
+    environment:
+      - SMTP_HOST
+      - SMTP_PORT
+      - SMTP_USER
+      - SMTP_PASSWORD
+      - SMTP_FROM
     ports:
       - "127.0.0.1:3000:3000"
     volumes:

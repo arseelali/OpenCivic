@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { createApp } from '../dist/app.js';
 
-export async function fixture() {
+export async function fixture(deliver) {
   const directory = mkdtempSync(join(tmpdir(), 'opencivic-'));
   async function start(location = directory) {
-    const instance = createApp(location);
+    const instance = createApp(location, false, deliver);
     const server = instance.app.listen(0, '127.0.0.1');
     await once(server, 'listening');
     return {

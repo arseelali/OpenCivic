@@ -1,0 +1,39 @@
+<%- include('head', {title:'Settings'}) %>
+<main class="home">
+  <header><%- include('brand') %><a href="/">Back to chapters</a></header>
+  <h1>Organization settings</h1>
+  <p>These settings apply to every chapter.</p>
+  <% if(notice) { %><p role="status"><%= notice %></p><% } %>
+  <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
+  <form action="/settings" method="post" class="stack">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <label>Organization name<input name="organization" value="<%= org.name %>" maxlength="100" required></label>
+    <label>Time zone<select name="zone">
+      <% for(const zone of zones) { %><option value="<%= zone %>" <%= zone === org.zone ? 'selected':'' %>><%= zone.replaceAll('_',' ') %></option><% } %>
+    </select></label>
+    <button>Save settings</button>
+  </form>
+  <h2>Password recovery</h2>
+  <p><%= mailEnabled ? 'SMTP configured. Verify delivery before inviting members.' : 'Email recovery is off. Configure SMTP on the server to enable it.' %></p>
+  <details class="transfer">
+    <summary>Transfer server ownership</summary>
+    <% const candidates = roster.filter(person => person.role === 'org_officer'); %>
+    <% if(!candidates.length) { %>
+      <p>First appoint an organization officer in <a href="/members">Members</a>.</p>
+    <% } else { %>
+      <form action="/transfer" method="post" class="stack">
+        <input type="hidden" name="csrf" value="<%= csrf %>">
+        <p>You will become an organization officer and lose access to server settings. Both accounts will be signed out.</p>
+        <label>New server operator<select name="id" required>
+          <option value="">Select an organization officer</option>
+          <% for(const person of candidates) { %>
+            <option value="<%= person.id %>"><%= person.name %> (<%= person.email %>)</option>
+          <% } %>
+        </select></label>
+        <%- include('passwords', {page:'login'}) %>
+        <button>Confirm ownership transfer</button>
+      </form>
+    <% } %>
+  </details>
+</main>
+<%- include('foot') %>

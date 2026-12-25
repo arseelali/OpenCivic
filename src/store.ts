@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,6 +7,8 @@ export interface Organization { name: string; chapter: string; zone: string }
 export interface Account { name: string; email: string; passwordHash: string }
 export interface User {
   id: number;
+  chapter_id: number;
+  revision: number;
   name: string;
   chapter: string;
   role: 'operator' | 'member' | 'chapter_officer' | 'org_officer';
@@ -35,9 +37,9 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 1) return;
-    if (version !== 0) throw new Error('Unsupported database version');
-    db.exec(`
+    if (version === 2) return;
+    if (version !== 0 && version !== 1) throw new Error('Unsupported database version');
+    if (version === 0) db.exec(`
       CREATE TABLE organization (
         id INTEGER PRIMARY KEY CHECK (id = 1),
         name TEXT NOT NULL, zone TEXT NOT NULL
@@ -60,6 +62,16 @@ export function openStore(directory: string) {
       ) STRICT;
       PRAGMA user_version = 1;
     `);
+    db.exec(`
+      ALTER TABLE accounts ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE audit ADD COLUMN target INTEGER;
+      CREATE TABLE resets (
+        digest TEXT PRIMARY KEY, account INTEGER NOT NULL REFERENCES accounts(id),
+        expires INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX account_chapter ON accounts(chapter_id);
+      PRAGMA user_version = 2;
+    `);
   });
 
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
@@ -81,6 +93,17 @@ export function openStore(directory: string) {
     return Number(lastInsertRowid);
   }
 
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+  // Short codes live only in this server connection, never in snapshots.
+  db.exec(`CREATE TEMP TABLE email_codes (
+    account INTEGER PRIMARY KEY, digest TEXT NOT NULL,
+    expires INTEGER NOT NULL, attempts INTEGER NOT NULL, issued INTEGER NOT NULL
+  ) STRICT`);
+  function invalidate(id: number) {
+    db.prepare('DELETE FROM email_codes WHERE account=?').run(id);
+    db.prepare('DELETE FROM resets WHERE account=?').run(id);
+    db.prepare('UPDATE accounts SET revision=revision+1 WHERE id=?').run(id);
+  }
   return {
     organization,
     close: () => db.close(),
@@ -100,13 +123,103 @@ export function openStore(directory: string) {
       return id;
     },
     credentials(email: string) {
-      return db.prepare('SELECT id,password_hash FROM accounts WHERE email=?').get(email);
+      return db.prepare('SELECT id,password_hash,revision FROM accounts WHERE email=?').get(email);
     },
     user(id: number) {
-      return db.prepare(`SELECT a.id,a.name,a.role,c.name AS chapter
+      return db.prepare(`SELECT a.id,a.name,a.role,a.chapter_id,a.revision,c.name AS chapter
         FROM accounts a JOIN chapters c ON c.id=a.chapter_id WHERE a.id=?`).get(id) as User | undefined;
     },
-    chapters: () => db.prepare('SELECT id,name,code FROM chapters ORDER BY name').all(),
+    chapters(actor: User) {
+      if (actor.role === 'member') return [];
+      if (actor.role === 'chapter_officer') {
+        return db.prepare('SELECT id,name,code FROM chapters WHERE id=?').all(actor.chapter_id);
+      }
+      return db.prepare('SELECT id,name,code FROM chapters ORDER BY name').all();
+    },
+    roster(actor: User) {
+      if (actor.role === 'member') return [];
+      const scope = actor.role === 'chapter_officer' ? actor.chapter_id : null;
+      return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter
+        FROM accounts a JOIN chapters c ON c.id=a.chapter_id
+        WHERE ? IS NULL OR a.chapter_id=? ORDER BY c.name,a.name`).all(scope, scope);
+    },
+    settings(actor: User, name: string, zone: string) {
+      transaction(() => {
+        db.prepare('UPDATE organization SET name=?,zone=? WHERE id=1').run(name, zone);
+        audit.run(actor.id, 'settings', actor.chapter_id);
+      });
+    },
+    assign(actor: User, target: number, role: User['role']) {
+      return transaction(() => {
+        const current = this.user(actor.id);
+        const other = this.user(target);
+        if (!current || current.revision !== actor.revision || !other ||
+            other.id === actor.id || other.role === 'operator') return false;
+        if (current.role !== 'operator' && !(current.role === 'org_officer' &&
+            other.role !== 'org_officer' && (role === 'chapter_officer' || role === 'member'))) return false;
+        if (role === 'operator') {
+          if (other.role !== 'org_officer') return false;
+          db.prepare("UPDATE accounts SET role='org_officer' WHERE id=?").run(actor.id);
+          invalidate(actor.id);
+        }
+        db.prepare('UPDATE accounts SET role=? WHERE id=?').run(role, target);
+        invalidate(target);
+        db.prepare('INSERT INTO audit(actor,action,chapter_id,target) VALUES(?,?,?,?)')
+          .run(actor.id, 'assign_' + role, other.chapter_id, target);
+        return true;
+      });
+    },
+    confirm(actor: User) {
+      return db.prepare('SELECT password_hash FROM accounts WHERE id=?').get(actor.id)?.password_hash as string;
+    },
+    emailCode(email: string) {
+      return transaction(() => {
+        const row = db.prepare('SELECT id FROM accounts WHERE email=?').get(email);
+        if (!row) return;
+        const now = Date.now();
+        db.prepare('DELETE FROM email_codes WHERE expires<=?').run(now);
+        const prior = db.prepare('SELECT * FROM email_codes WHERE account=?').get(row.id);
+        if (prior && (Number(prior.issued) + 60000 > now || !prior.attempts)) return;
+        const code = randomInt(1_000_000).toString().padStart(6, '0');
+        db.prepare('INSERT OR REPLACE INTO email_codes VALUES (?,?,?,?,?)')
+          .run(row.id, digest(code), now + 900000, prior?.attempts ?? 5, now);
+        return code;
+      });
+    },
+    recovery() {
+      return transaction(() => {
+        const row = db.prepare("SELECT id,chapter_id FROM accounts WHERE role='operator'").get();
+        if (!row) return;
+        const code = randomBytes(18).toString('base64url');
+        db.prepare('DELETE FROM resets WHERE expires<=?').run(Date.now());
+        db.prepare('INSERT INTO resets VALUES(?,?,?)').run(digest(code), row.id, Date.now()+900000);
+        audit.run(row.id, 'local_recovery_requested', row.chapter_id);
+        return code;
+      });
+    },
+    reset(code: string, passwordHash: string, email?: string) {
+      return transaction(() => {
+        let row;
+        if (/^[0-9]{6}$/.test(code) && email) {
+          row = db.prepare(`SELECT a.id,a.email,c.digest FROM accounts a
+            JOIN email_codes c ON c.account=a.id
+            WHERE a.email=? AND c.expires>? AND c.attempts>0`).get(email, Date.now());
+          if (row && row.digest !== digest(code)) {
+            db.prepare('UPDATE email_codes SET attempts=attempts-1 WHERE account=?').run(row.id);
+            return;
+          }
+        } else if (code.length === 24) {
+          row = db.prepare(`SELECT a.id,a.email FROM accounts a JOIN resets r ON r.account=a.id
+            WHERE r.digest=? AND r.expires>?`).get(digest(code), Date.now());
+        }
+        if (!row) return;
+        const id = Number(row.id);
+        db.prepare('UPDATE accounts SET password_hash=? WHERE id=?').run(passwordHash, id);
+        invalidate(id);
+        audit.run(id, 'password_reset', this.user(id)!.chapter_id);
+        return String(row.email);
+      });
+    },
     addChapter(actor: number, name: string) {
       return transaction(() => {
         if (db.prepare('SELECT id FROM chapters WHERE name=?').get(name)) return false;

@@ -2,9 +2,9 @@
 
 OpenCivic is a self-hosted project for managing members, events, and volunteer
 hours across an organization's chapters. The v0.1 development build supports
-first-run setup, operator sign-in, chapters, join codes and member accounts.
-Use synthetic records on a local machine. Volunteer hours, officer tools
-and password recovery are still in development.
+first-run setup, accounts, chapter invites, officer roles, organization
+settings and password recovery. Use synthetic records on a local machine.
+Volunteer hour tracking is scheduled for v0.2.
 
 Read the [development blueprint](.diary/0018-development-blueprint.md)
 for proposed milestones and the [project diary](.diary/INDEX.md) for the
@@ -26,8 +26,8 @@ Open [OpenCivic](http://127.0.0.1:3000). Read the one-time key in
 your organization name, first chapter and time zone. For a single team,
 use the team name as the chapter. Create your operator account with a
 personal email. Do not use a school-issued email address. Enter and confirm
-a unique password of 12–256 characters with uppercase and lowercase letters,
-a number and a symbol.
+a unique password of 8–256 characters with uppercase and lowercase letters
+and a number. Symbols are optional.
 
 The wizard closes after successful setup. Share a chapter code privately
 to invite a member. To try joining without signing out, open a private
@@ -37,6 +37,41 @@ invalidates the old code immediately. Members already enrolled keep access.
 Sessions expire after eight hours or a restart. SQLite data persists in
 `data/`. Use `DATA_DIR` to select another private directory and `PORT`
 to change the native port. Keep the default loopback binding during testing.
+
+### Roles and settings
+
+Open **Members** to manage access. The operator can appoint organization
+officers, who can appoint chapter officers. Organization officers see all
+chapters. Chapter officers can view their own roster and replace their
+chapter code. Ordinary members cannot access rosters or invitation codes.
+Changing someone's role signs them out.
+
+The operator can edit the organization name and time zone in **Settings**.
+To hand over the installation, appoint the successor as an organization
+officer, verify their identity and access, then select **Transfer server
+ownership**. Confirm with the current operator password. The previous
+operator becomes an organization officer and both users must sign in again.
+
+### Password recovery
+
+Set server environment variables before starting OpenCivic. Provide
+`SMTP_HOST`, `SMTP_FROM` and optionally `SMTP_PORT` (default 587).
+Use `SMTP_USER` and `SMTP_PASSWORD` together for authenticated delivery.
+Port 465 uses implicit TLS. Other ports require STARTTLS. Keep credentials
+out of Git. The settings screen reports configuration, not delivery.
+Test **Forgot password?** using your own test mailbox before a pilot.
+Enter your account email and the six-digit code within 15 minutes.
+Wait at least a minute before requesting a replacement. Only the latest
+code works. After five incorrect guesses, wait for expiry. Restarting
+the application clears emailed codes. A successful password reset also
+triggers a notification to the registered address when SMTP is configured.
+
+If mail is unavailable, the host administrator can run `npm run recover`
+from the installed project after building, with the same `DATA_DIR`.
+For Compose use `docker compose exec opencivic npm run recover`. This
+prints a private code for the sole operator. Open [Reset password](http://127.0.0.1:3000/reset)
+in a signed-out browser. Successful recovery signs the account out
+everywhere and invalidates all its outstanding codes.
 
 ### Docker Compose
 
@@ -52,6 +87,11 @@ with `docker compose down`. Avoid deleting the volume if you need the data.
 Run only one installation on port 3000 at a time.
 
 ### Native database recovery drill
+
+Before upgrading, save a snapshot with the currently installed version.
+Startup migrates schema 1 to 2 automatically. For rollback, restore the
+pre-upgrade snapshot with the previous build in a fresh data directory.
+Schema 2 snapshots exclude outstanding recovery codes.
 
 After setup, save a snapshot into a new file. In PowerShell, restore it
 to an unused directory, start a second local instance and verify login

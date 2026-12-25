@@ -1,0 +1,28 @@
+name: Verify OpenCivic
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run check:diary
+      - run: npm test
+      - run: npm run test:browser
+      - name: Start the Compose installation
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: Check setup and volume persistence
+        run: |
+          docker compose exec -T opencivic node --input-type=module - setup < scripts/compose-smoke.mjs
+          docker compose down
+          docker compose up --wait --wait-timeout 120
+          docker compose exec -T opencivic node --input-type=module - login < scripts/compose-smoke.mjs
+      - if: always()
+        run: docker compose down
