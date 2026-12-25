@@ -39,7 +39,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
+    if (version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -151,6 +151,13 @@ export function openStore(directory: string) {
       PRAGMA user_version=9;
     `);
   });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===9) db.exec(`
+      CREATE TABLE moves(id INTEGER PRIMARY KEY,account INTEGER,source INTEGER,destination INTEGER,day TEXT) STRICT;
+      CREATE TABLE requests(account INTEGER PRIMARY KEY,destination INTEGER,requested INTEGER) STRICT;
+      PRAGMA user_version=10;
+    `);
+  });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
   if (!organization()) {
@@ -227,7 +234,8 @@ export function openStore(directory: string) {
     roster(actor: User) {
       if (actor.role === 'member') return [];
       const scope = actor.role === 'chapter_officer' ? actor.chapter_id : null;
-      return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter,p.status
+      return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter,p.status,
+        EXISTS(SELECT 1 FROM requests WHERE account=a.id) AS requested
         FROM profiles p JOIN accounts a ON p.account=a.id JOIN chapters c ON c.id=a.chapter_id
         WHERE ? IS NULL OR a.chapter_id=? ORDER BY c.name,a.name`).all(scope, scope);
     },

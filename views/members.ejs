@@ -32,6 +32,7 @@
           <th scope="row"><div class="identity"><span class="avatar" aria-hidden="true"><%= Array.from(person.name)[0] %></span>
             <div><a href="/profiles/<%= person.id %>"><%= person.name %></a><%= person.id===user.id?' (you)':'' %><small><%= person.email %></small></div></div></th>
           <td><%= person.chapter %></td><td><%= roles[person.role] %>
+            <% if(person.requested && user.role!=='chapter_officer'){ %><a href="/profiles/<%= person.id %>">Review transfer</a><% } %>
             <% if(person.role==='member'){ %><label><input form="status" type="checkbox" name="ids" value="<%= person.id %>" aria-label="Select <%= person.name %>"><%= person.status %></label><% } %>
           </td>
           <td>

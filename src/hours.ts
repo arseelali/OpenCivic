@@ -75,11 +75,15 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
         const details = status === 'withdrawn' ? String(old!.details) : JSON.stringify(data);
         const saved = JSON.parse(details);
         const now = Date.now();
+        const chapter=db.prepare('SELECT source FROM moves WHERE account=? AND day>? ORDER BY id LIMIT 1')
+          .get(user.id,saved.date)?.source ?? user.chapter_id;
+        if(old && old.status!=='draft' && saved.date!==old.service_date && chapter!==old.chapter) return false;
         db.prepare(`INSERT INTO hours VALUES(?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(id) DO UPDATE SET status=excluded.status, minutes=excluded.minutes,
+          chapter=CASE WHEN hours.status='draft' THEN excluded.chapter ELSE hours.chapter END,
           activity=excluded.activity, service_date=excluded.service_date, details=excluded.details,
           revision=excluded.revision, updated=excluded.updated`)
-          .run(id,user.id,user.chapter_id,status,duration(saved),saved.activity,saved.date,details,revision+1,now);
+          .run(id,user.id,chapter,status,duration(saved),saved.activity,saved.date,details,revision+1,now);
         for(const file of uploads) db.prepare('INSERT INTO evidence VALUES(?,?,?,?)')
           .run(randomUUID(),id,file.originalname,file.buffer);
         if (status !== 'draft') db.prepare('INSERT INTO hour_history VALUES(?,?,?,?,?,?)')

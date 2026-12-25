@@ -30,7 +30,13 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     next();
   };
   app.get('/profiles/:id',guard,(_req,res)=>{
-    res.render('profile',{notice:res.locals.session.notice});
+    const {person,user}=res.locals;
+    const manager=['operator','org_officer'].includes(user.role);
+    const eligible=['member','chapter_officer'].includes(person.role) && person.status==='active';
+    const destinations=eligible && (manager || person.id===user.id)
+      ? db.prepare('SELECT id,name FROM chapters WHERE id!=? ORDER BY name').all(person.chapter_id):[];
+    const request=db.prepare('SELECT r.*,c.name FROM requests r JOIN chapters c ON c.id=r.destination WHERE account=?').get(person.id);
+    res.render('profile',{manager,destinations,request,notice:res.locals.session.notice});
     delete res.locals.session.notice;
   });
   app.get('/profiles/:id/photo',guard,(_req,res)=>{
@@ -74,6 +80,43 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
       void deliver(person.email,resetMessage(code)).catch(()=>console.error('Recovery email delivery failed.'));
     }
     session.notice='Recovery requested. Recent requests may be rate limited.';
+    res.redirect(303,'/profiles/'+person.id);
+  });
+  app.post('/profiles/:id/transfer',guard,(req,res)=>{
+    const {user,person,session,org}=res.locals;
+    const {action,code,keep,requested}=req.body;
+    if(!['member','chapter_officer'].includes(person.role)||person.status!=='active') return res.sendStatus(403);
+    const ok=transaction(()=>{
+      const id=person.id;
+      if(action==='request' && id===user.id){
+        const chapter=db.prepare('SELECT id FROM chapters WHERE code=? AND id!=?').get(String(code).trim(),person.chapter_id);
+        if(!chapter) return false;
+        db.prepare('INSERT OR REPLACE INTO requests VALUES(?,?,?)').run(id,chapter.id,Date.now());
+        log(user,id,'transfer_request');
+        return true;
+      }
+      if(!['operator','org_officer'].includes(user.role) && !(id===user.id && action==='cancel')) return false;
+      let destination=Number(req.body.destination);
+      if(action!=='manual'){
+        const request=db.prepare('SELECT destination FROM requests WHERE account=? AND requested=?').get(id,Number(requested));
+        if(!request || !['cancel','approve'].includes(action)) return false;
+        destination=Number(request.destination);
+      }
+      if(action!=='cancel'){
+        if(!Number.isSafeInteger(destination)||destination===person.chapter_id ||
+          !db.prepare('SELECT id FROM chapters WHERE id=?').get(destination)) return false;
+        const day=new Intl.DateTimeFormat('sv-SE',{timeZone:org.zone}).format(new Date());
+        const role=action==='manual' && keep==='on'?person.role:'member';
+        db.prepare('INSERT INTO moves(account,source,destination,day) VALUES(?,?,?,?)').run(id,person.chapter_id,destination,day);
+        db.prepare('UPDATE accounts SET chapter_id=?,role=? WHERE id=?').run(destination,role,id);
+        invalidate(id);
+      }
+      db.prepare('DELETE FROM requests WHERE account=?').run(id);
+      log(user,id,'transfer_'+action);
+      return true;
+    });
+    if(!ok) return res.status(409).send('Check the destination code, permissions or latest request.');
+    session.notice=action==='request'?'Transfer requested.':action==='cancel'?'Transfer cancelled.':'Transfer complete.';
     res.redirect(303,'/profiles/'+person.id);
   });
   app.post('/membership/status',(req,res)=>{
