@@ -7,8 +7,15 @@ import { openStore } from './store.ts';
 
 const name = z.string().trim().min(1).max(100);
 const email = z.string().trim().max(254).pipe(z.email()).transform(s => s.toLowerCase());
-const password = z.string().min(12).max(256);
-const account = z.object({ name, email, password });
+// The template passes these same patterns to the live checklist.
+const passwordRules = [
+  { label: '12–256 characters', pattern: /^.{12,256}$/u },
+  { label: 'One uppercase letter', pattern: /\p{Lu}/u },
+  { label: 'One lowercase letter', pattern: /\p{Ll}/u },
+  { label: 'One number', pattern: /\p{Nd}/u },
+  { label: 'One symbol', pattern: /[\p{P}\p{S}]/u },
+];
+const account = z.object({ name, email, password: z.string(), confirmation: z.string().optional() });
 const zones = ['UTC', ...Intl.supportedValuesOf('timeZone')];
 const setup = z.object({ organization: name, chapter: name, zone: z.enum(zones) });
 
@@ -35,7 +42,7 @@ export function createApp(directory: string, secure = false) {
     const session = existing ?? auth.renew(req, res);
     res.locals = { session, csrf: session.csrf, org: db.organization(),
       user: session.userId ? db.user(session.userId) : undefined,
-      zones, values: {}, error: '', chapters: [], notice: '' };
+      zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
     next();
   });
 
@@ -83,8 +90,11 @@ export function createApp(directory: string, secure = false) {
     const fail = (error: string) => res.status(422).render('access', {
       page: initial ? 'operator' : 'join', values: req.body, error,
     });
-    if (!result.success) return fail('Enter your name, a valid email and a password of 12 to 256 characters.');
-    const { name, email, password } = result.data;
+    if (!result.success) return fail('Enter your name, a valid email and both password fields.');
+    const { name, email, password, confirmation } = result.data;
+    const missing = passwordRules.filter(rule => !rule.pattern.test(password));
+    if (missing.length) return fail('Password requirements missing: ' + missing.map(rule => rule.label).join(', ') + '.');
+    if (password !== confirmation) return fail('Passwords do not match. Re-enter both passwords.');
     const record = { name, email, passwordHash: await hash(password) };
     const id = initial ? db.setup(draft, record) : db.join(record, String(req.body.code ?? '').trim());
     if (!id) {

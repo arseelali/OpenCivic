@@ -25,7 +25,9 @@ Open [OpenCivic](http://127.0.0.1:3000). Read the one-time key in
 `data/setup-key.txt` on the server. Keep it private. Enter it along with
 your organization name, first chapter and time zone. For a single team,
 use the team name as the chapter. Create your operator account with a
-personal email and a unique password of at least 12 characters.
+personal email. Do not use a school-issued email address. Enter and confirm
+a unique password of 12–256 characters with uppercase and lowercase letters,
+a number and a symbol.
 
 The wizard closes after successful setup. Share a chapter code privately
 to invite a member. To try joining without signing out, open a private

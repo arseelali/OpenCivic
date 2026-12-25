@@ -54,13 +54,10 @@ const action = page === 'operator' ? '/setup/operator' : '/' + page;
           <label>Full name<input name="name" value="<%= values.name %>" autocomplete="name" maxlength="100" required></label>
         <% } %>
         <label>Personal email
-          <% if(page !== 'login') { %><small>Use an address you’ll keep. Avoid school-issued email.</small><% } %>
+          <% if(page !== 'login') { %><small>Use an address you’ll keep. Do not use a school-issued email address.</small><% } %>
           <input type="email" name="email" value="<%= values.email %>" autocomplete="username" maxlength="254" required>
         </label>
-        <label>Password
-          <% if(page !== 'login') { %><small>Use at least 12 characters.</small><% } %>
-          <input type="password" name="password" autocomplete="<%= page === 'login' ? 'current-password' : 'new-password' %>" minlength="12" maxlength="256" required>
-        </label>
+        <%- include('passwords') %>
         <button><%= page === 'operator' ? 'Finish setup' : titles[page] %></button>
         <% if(initial) { %><a href="/setup">Back to organization</a>
         <% } else if(page === 'login') { %><a href="/join">Join with a chapter code</a>

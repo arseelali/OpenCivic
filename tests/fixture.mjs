@@ -13,7 +13,10 @@ export async function fixture() {
     return {
       url: 'http://127.0.0.1:' + server.address().port,
       async stop() {
-        await new Promise(resolve => server.close(resolve));
+        await new Promise(resolve => {
+          server.close(resolve);
+          server.closeAllConnections();
+        });
         instance.close();
       },
     };

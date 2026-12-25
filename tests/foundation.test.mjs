@@ -26,7 +26,8 @@ function client(site) {
   };
 }
 
-const account = { name: 'Jordan', email: 'jordan@example.org', password: 'fixture-password' };
+const account = { name: 'Jordan', email: 'jordan@example.org',
+  password: 'Fixture-password1', confirmation: 'Fixture-password1' };
 const org = { organization: 'Food & Friends', chapter: 'Central', zone: 'UTC' };
 
 test('first-run setup closes atomically, accounts persist and sessions expire on restart', async t => {
@@ -40,6 +41,14 @@ test('first-run setup closes atomically, accounts persist and sessions expire on
   await a('/setup', { ...org, key: 'bad' }, 422);
   await a('/setup', { ...org, key: site.key });
   await b('/setup', { ...org, key: site.key });
+  for (const password of ['Ab2!', 'all-lowercase1', 'ALL-UPPERCASE1', 'No-number-here', 'NoSymbolsHere1']) {
+    const error = await a('/setup/operator', { ...account, password, confirmation: password }, 422);
+    assert.match(error, /Password requirements missing/);
+    assert.ok(!error.includes(password));
+  }
+  const { confirmation, ...unconfirmed } = account;
+  await a('/setup/operator', unconfirmed, 422);
+  await a('/setup/operator', { ...account, confirmation: 'different' }, 422);
   await Promise.all([a('/setup/operator', account), b('/setup/operator', account)]);
   assert.equal(existsSync(join(site.directory,'setup-key.txt')), false);
   await site.restart();
@@ -72,6 +81,7 @@ test('rotating a code blocks new joins with the old code and limits member acces
   assert.notEqual(old, fresh);
   const details = { ...account, email: 'maya@example.org', name: 'Maya' };
   await member('/join');
+  await member('/join', { ...details, code: fresh, confirmation: '' }, 422);
   await member('/join', { ...details, code: old }, 422);
   await member('/join', { ...details, code: fresh });
   const home = await member('/');
