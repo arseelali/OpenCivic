@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 850" width="1260" height="850" role="img" aria-labelledby="title">
+<title id="title">OpenCivic concepts for the same member home screen. A prioritizes the next shift, B the chapter calendar, and C the hour record.</title>
+<rect width="1260" height="850" fill="#edf0f4"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#18263a"><text x="36" y="46" font-size="28" font-weight="700" fill="#172638" text-anchor="start">OpenCivic</text>
+<text x="1224" y="44" font-size="17" font-weight="500" fill="#43546a" text-anchor="end">Member home   /   Early concepts</text>
+<g transform="translate(36,85)" color="#123b38"><text x="0" y="20" font-size="22" font-weight="700" fill="currentColor" text-anchor="start">A    Next shift</text>
+<rect x="0" y="42" width="380" height="640" rx="18" fill="white"/>
+<rect x="0" y="42" width="380" height="232" rx="18" fill="#005f59"/>
+<rect x="0" y="220" width="380" height="58" rx="0" fill="#005f59"/>
+<g transform="translate(34 80)" stroke="white" stroke-width="4.5" fill="none"><path d="M 9 -10 A 13 13 0 1 0 9 10"/><path d="M -1 0 L 4 5 L 14 -6" stroke="#ffcf62"/></g><text x="59" y="86" font-size="18" font-weight="700" fill="white" text-anchor="start">North Chapter</text>
+<text x="356" y="86" font-size="15" font-weight="500" fill="white" text-anchor="end">Maya</text>
+<text x="22" y="134" font-size="18" font-weight="600" fill="#ffcf62" text-anchor="start">Today, 4–6 pm</text>
+<text x="22" y="173" font-size="32" font-weight="700" fill="white" text-anchor="start">Bake sale</text>
+<text x="22" y="203" font-size="17" font-weight="400" fill="white" text-anchor="start">School gym</text>
+<rect x="22" y="221" width="170" height="40" rx="20" fill="#ffcf62"/>
+<text x="107" y="247" font-size="16" font-weight="700" fill="#123b38" text-anchor="middle">Scan to check in</text>
+<text x="22" y="319" font-size="16" font-weight="600" fill="currentColor" text-anchor="start">Approved this semester</text>
+<text x="22" y="363" font-size="34" font-weight="700" fill="currentColor" text-anchor="start">12 h 30 min</text>
+<text x="358" y="362" font-size="17" font-weight="500" fill="#123b38" text-anchor="end">of 20 h</text>
+<rect x="22" y="381" width="336" height="8" rx="4" fill="#dcf1e9"/>
+<rect x="22" y="381" width="210" height="8" rx="4" fill="#005f59"/>
+<rect x="22" y="411" width="336" height="46" rx="10" fill="#005f59"/>
+<text x="190" y="440" font-size="17" font-weight="600" fill="white" text-anchor="middle">Log hours</text>
+<text x="22" y="509" font-size="21" font-weight="700" fill="currentColor" text-anchor="start">Recent activity</text>
+<text x="22" y="547" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Poster making</text>
+<text x="358" y="547" font-size="16" font-weight="600" fill="#005f59" text-anchor="end">1 h pending</text>
+<text x="22" y="581" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Donation sorting</text>
+<text x="358" y="581" font-size="16" font-weight="600" fill="#005f59" text-anchor="end">2 h approved</text>
+<rect x="0" y="620" width="380" height="1" rx="0" fill="#dae1e8"/>
+<text x="51" y="650" font-size="15" font-weight="700" fill="#005f59" text-anchor="middle">Home</text>
+<text x="144" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Events</text>
+<text x="237" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Hours</text>
+<text x="330" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">More</text>
+<text x="190" y="673" font-size="12" font-weight="500" fill="#576678" text-anchor="middle">Powered by OpenCivic</text>
+<text x="0" y="723" font-size="17" font-weight="500" fill="currentColor" text-anchor="start">Check in quickly at the venue.</text>
+</g>
+<g transform="translate(440,85)" color="#282042"><text x="0" y="20" font-size="22" font-weight="700" fill="currentColor" text-anchor="start">B    Chapter calendar</text>
+<rect x="0" y="42" width="380" height="640" rx="18" fill="white"/>
+<g transform="translate(34 80)" stroke="#473099" stroke-width="4.5" fill="none"><path d="M 9 -10 A 13 13 0 1 0 9 10"/><path d="M -1 0 L 4 5 L 14 -6" stroke="#473099"/></g><text x="59" y="86" font-size="18" font-weight="700" fill="#473099" text-anchor="start">North Chapter</text>
+<text x="356" y="86" font-size="15" font-weight="500" fill="#473099" text-anchor="end">Maya</text>
+<text x="22" y="139" font-size="30" font-weight="700" fill="currentColor" text-anchor="start">October</text>
+<text x="39" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">M</text>
+<text x="39" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">5</text>
+<text x="89" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">T</text>
+<text x="89" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">6</text>
+<text x="139" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">W</text>
+<rect x="119" y="189" width="40" height="40" rx="20" fill="#473099"/>
+<text x="139" y="216" font-size="17" font-weight="600" fill="white" text-anchor="middle">7</text>
+<text x="189" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">T</text>
+<text x="189" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">8</text>
+<text x="239" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">F</text>
+<text x="239" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">9</text>
+<text x="289" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">S</text>
+<text x="289" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">10</text>
+<text x="339" y="179" font-size="14" font-weight="600" fill="#473099" text-anchor="middle">S</text>
+<text x="339" y="216" font-size="17" font-weight="600" fill="#282042" text-anchor="middle">11</text>
+<rect x="18" y="247" width="344" height="138" rx="16" fill="#ede8ff"/>
+<rect x="35" y="270" width="7" height="48" rx="3" fill="#d06545"/>
+<text x="53" y="285" font-size="22" font-weight="700" fill="currentColor" text-anchor="start">Bake sale</text>
+<text x="53" y="312" font-size="16" font-weight="400" fill="currentColor" text-anchor="start">4–6 pm, school gym</text>
+<rect x="35" y="330" width="175" height="38" rx="19" fill="#473099"/>
+<text x="122" y="355" font-size="15" font-weight="600" fill="white" text-anchor="middle">Scan to check in</text>
+<text x="22" y="427" font-size="16" font-weight="600" fill="currentColor" text-anchor="start">Approved this semester</text>
+<text x="22" y="471" font-size="34" font-weight="700" fill="currentColor" text-anchor="start">12 h 30 min</text>
+<text x="358" y="470" font-size="17" font-weight="500" fill="#282042" text-anchor="end">of 20 h</text>
+<rect x="22" y="489" width="336" height="8" rx="4" fill="#ede8ff"/>
+<rect x="22" y="489" width="210" height="8" rx="4" fill="#473099"/>
+<rect x="22" y="523" width="336" height="46" rx="10" fill="#473099"/>
+<text x="190" y="552" font-size="17" font-weight="600" fill="white" text-anchor="middle">Log hours</text>
+<text x="22" y="603" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Poster making</text>
+<text x="358" y="603" font-size="16" font-weight="600" fill="#473099" text-anchor="end">1 h pending</text>
+<rect x="0" y="620" width="380" height="1" rx="0" fill="#dae1e8"/>
+<text x="51" y="650" font-size="15" font-weight="700" fill="#473099" text-anchor="middle">Home</text>
+<text x="144" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Events</text>
+<text x="237" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Hours</text>
+<text x="330" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">More</text>
+<text x="190" y="673" font-size="12" font-weight="500" fill="#576678" text-anchor="middle">Powered by OpenCivic</text>
+<text x="0" y="723" font-size="17" font-weight="500" fill="currentColor" text-anchor="start">Plan the week around events.</text>
+</g>
+<g transform="translate(844,85)" color="#172e48"><text x="0" y="20" font-size="22" font-weight="700" fill="currentColor" text-anchor="start">C    Hours ledger</text>
+<rect x="0" y="42" width="380" height="640" rx="18" fill="white"/>
+<g transform="translate(34 80)" stroke="#163559" stroke-width="4.5" fill="none"><path d="M 9 -10 A 13 13 0 1 0 9 10"/><path d="M -1 0 L 4 5 L 14 -6" stroke="#163559"/></g><text x="59" y="86" font-size="18" font-weight="700" fill="#163559" text-anchor="start">North Chapter</text>
+<text x="356" y="86" font-size="15" font-weight="500" fill="#163559" text-anchor="end">Maya</text>
+<text x="22" y="145" font-size="16" font-weight="600" fill="currentColor" text-anchor="start">Approved this semester</text>
+<text x="22" y="189" font-size="34" font-weight="700" fill="currentColor" text-anchor="start">12 h 30 min</text>
+<text x="358" y="188" font-size="17" font-weight="500" fill="#172e48" text-anchor="end">of 20 h</text>
+<rect x="22" y="207" width="336" height="8" rx="4" fill="#e5efff"/>
+<rect x="22" y="207" width="210" height="8" rx="4" fill="#163559"/>
+<rect x="22" y="242" width="336" height="46" rx="10" fill="#163559"/>
+<text x="190" y="271" font-size="17" font-weight="600" fill="white" text-anchor="middle">Log hours</text>
+<text x="22" y="341" font-size="22" font-weight="700" fill="currentColor" text-anchor="start">October</text>
+<text x="22" y="381" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Poster making</text>
+<text x="358" y="381" font-size="16" font-weight="600" fill="#163559" text-anchor="end">1 h pending</text>
+<rect x="22" y="398" width="336" height="1" rx="0" fill="#e5efff"/>
+<text x="22" y="430" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Donation sorting</text>
+<text x="358" y="430" font-size="16" font-weight="600" fill="#163559" text-anchor="end">2 h approved</text>
+<rect x="22" y="448" width="336" height="1" rx="0" fill="#e5efff"/>
+<text x="22" y="480" font-size="16" font-weight="500" fill="currentColor" text-anchor="start">Flyer delivery</text>
+<text x="358" y="480" font-size="16" font-weight="600" fill="#163559" text-anchor="end">45 min approved</text>
+<rect x="0" y="509" width="380" height="97" rx="0" fill="#e5efff"/>
+<text x="22" y="541" font-size="17" font-weight="700" fill="currentColor" text-anchor="start">Bake sale today, 4–6 pm</text>
+<text x="22" y="575" font-size="15" font-weight="400" fill="currentColor" text-anchor="start">School gym</text>
+<text x="358" y="575" font-size="16" font-weight="700" fill="#163559" text-anchor="end">Scan to check in</text>
+<rect x="0" y="620" width="380" height="1" rx="0" fill="#dae1e8"/>
+<text x="51" y="650" font-size="15" font-weight="700" fill="#163559" text-anchor="middle">Home</text>
+<text x="144" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Events</text>
+<text x="237" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">Hours</text>
+<text x="330" y="650" font-size="15" font-weight="400" fill="#505e71" text-anchor="middle">More</text>
+<text x="190" y="673" font-size="12" font-weight="500" fill="#576678" text-anchor="middle">Powered by OpenCivic</text>
+<text x="0" y="723" font-size="17" font-weight="500" fill="currentColor" text-anchor="start">Review approvals and log time.</text>
+</g>
+</g></svg>

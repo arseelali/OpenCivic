@@ -1,0 +1,65 @@
+# OpenCivic diary index
+
+**Plan approved** — [Development blueprint][18] · [Approval and checkpoint][19]
+
+Start here to locate the history of a question. Read all numbered entries
+in order before working. Later owner decisions supersede earlier proposals.
+This index is a navigation file. Record new work in its own numbered entry,
+then update this map and the handoff link. See [agent instructions](../AGENTS.md).
+
+## Find a topic
+
+The [consolidated blueprint][18] covers every topic below. Start with
+section 2 for milestones, 3 for data and architecture, 4 for permissions,
+5 for design, 6–8 for operations and release checks, and 9 for open decisions.
+
+| Topic | Relevant entries in reading order |
+| --- | --- |
+| Development authorization and Git checkpoints | [0019 plan approval][19] |
+| Project goals, repository and diary | [0001 brief][1], [0003 original handoff][3], [0007 broader vision][7], [0010 index requirement][10], [0017 organization-neutral defaults][17] |
+| Roadmap and release scope | [0002 original stages][2], [0004 school pilot][4], [0008 release plan][8], [0009 revisions][9], [0010 installation and imports][10], [0018 consolidated milestones][18] |
+| Roles, chapters and access issues | [0004 operator][4], [0005 officer scope][5], [0006 hierarchy and codes][6], [0007 promotion and removal][7], [0009 transfers and member view][9] |
+| Registration, accounts and privacy | [0006 profile access][6], [0009 personal email and alumni][9], [0010 login and recovery][10] |
+| Hours, evidence and approval rules | [0004 correction example][4], [0005 uploads and self-approval][5], [0006 file types][6], [0009 attendance credit][9] |
+| Events, announcements and notifications | [0007 RSVPs, calendar and email][7], [0009 recurring events, QR and announcements][9], [0017 QR modes and logging hours][17] |
+| Reports, goals and rankings | [0005 optional goals][5], [0007 ranking types][7], [0009 exports, opt-in and retention][9] |
+| Branding, forms and user interface | [0002 customization approach][2], [0006 themes, fields and footer][6], [0007 console credit][7], [0010 mobile and PWA][10], [0015 visual concepts][15] |
+| Member home, check-in, review queue and accessibility | [0009 attendance and credit][9], [0015 concept sheet][15], [0016 interaction decisions and tests][16], [0017 confirmed design choices][17] |
+| Hosting, storage and recovery | [0006 R2 and D1 feasibility][6], [0007 Docker and timing][7], [0008 restore tests][8], [0010 SQLite, native install and backups][10] |
+| Releases, updates and open source | [0002 release checklist][2], [0007 update banner][7], [0008 pilot][8], [0010 licensing and website][10] |
+| Licensing, attribution and governance | [0006 official branding][6], [0010 license options][10], [0011 openness and governance][11], [0012 MIT decision][12], [0013 copyright notice][13] |
+| Founder and contributor recognition | [0014 MIT notice, README and future About page][14] |
+| Framework and architecture | [0006 storage options][6], [0010 Express and Django comparison][10] |
+
+## Decisions easy to miss
+
+- [0017][17] uses two separate installations to check that one release
+  works for both a school fundraiser and a community pantry.
+
+- [0006][6] replaces organization-wide invite codes with chapter-only codes.
+  Organization-wide officers remain.
+- [0005][5] allows officer self-approval. [0009][9] makes attendance
+  credit configurable and moves announcements into v0.
+- [0007][7] defers R2 and D1. [0010][10] confirms SQLite as the default.
+- [0009][9] requires individual leaderboard opt-in and retaining historical
+  totals. Personal data retention after removal remains open.
+
+[1]: 0001-project-brief.md
+[2]: 0002-development-plan.md
+[3]: 0003-planning-handoff.md
+[4]: 0004-multi-school-fundraiser.md
+[5]: 0005-v0-workflow.md
+[6]: 0006-customization-access-and-storage.md
+[7]: 0007-organization-management.md
+[8]: 0008-release-roadmap.md
+[9]: 0009-membership-and-reporting.md
+[10]: 0010-technical-direction.md
+[11]: 0011-openness-and-governance.md
+[12]: 0012-mit-license.md
+[13]: 0013-copyright-notice.md
+[14]: 0014-founder-credit.md
+[15]: 0015-member-home-concepts.md
+[16]: 0016-task-based-design.md
+[17]: 0017-organization-neutral-defaults.md
+[18]: 0018-development-blueprint.md
+[19]: 0019-plan-approval.md
