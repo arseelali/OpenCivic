@@ -95,6 +95,24 @@ footer { font-size: .85rem; padding: 1rem; }
 .access + footer { margin: -3.25rem 0 0 39%; }
 .home { width: min(90%, 52rem); margin: auto; min-height: calc(100svh - 4rem); }
 .home header, .add, .home li { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+body:has(.rail) { padding-left: 15rem; }
+.rail { position:fixed; inset:0 auto 0 0; width:15rem; padding:2rem 1rem; background:#005f59 url(neighborhood.svg) bottom center/contain no-repeat; color:white; overflow:auto; }
+.rail .brand { margin:0 .7rem 3rem; }
+.rail .tick { stroke:#ffcf62; }
+.rail a { display:block; padding:.85rem 1rem; color:white; text-decoration:none; border-radius:8px; }
+.rail a:hover,.rail a:focus-visible { background:#123b38; outline-color:white; }
+.rail a[aria-current] { background:#dcf1e9;color:#123b38; }
+.summary { display:flex; align-items:center; gap:1.25rem; flex-wrap:wrap; padding:1.6rem 0; margin:1.6rem 0; border-block:1px solid var(--line); font-variant-numeric:tabular-nums; }
+.summary strong { display:block; font-size:1.65rem; }
+.summary a { margin-left:auto; }
+.home .ledger { font-variant-numeric:tabular-nums; }
+@media(max-width: 60rem) {
+  body:has(.rail) { padding:0 0 5rem; }
+  .rail { z-index:2; inset:auto 0 0; width:auto; display:flex; justify-content:space-around; background-image:none; padding:.4rem .1rem calc(.4rem + env(safe-area-inset-bottom)); }
+  .rail .brand { display:none; }
+  .rail a { font-size:.9rem; padding:.8rem .32rem; }
+  html { scroll-padding-bottom:6rem; }
+}
 .home header { padding: 1rem 0; border-bottom: 1px solid var(--line); margin-bottom: 3rem; }
 .plain { color: var(--accent); background: none; padding: .25rem; }
 .home h2 { margin: 3rem 0 .6rem; }

@@ -1,6 +1,5 @@
 <%- include('head', {title:'Members'}) %>
-<main class="home">
-  <header><%- include('brand') %><a href="/">Back to chapters</a></header>
+<%- include('workspace') %>
   <h1>Members</h1>
   <p><%= org.name %> · <%= user.role === 'chapter_officer' ? user.chapter : 'All chapters' %></p>
   <% if(notice) { %><p role="status"><%= notice %></p><% } %>

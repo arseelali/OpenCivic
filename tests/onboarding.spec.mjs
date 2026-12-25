@@ -81,6 +81,10 @@ test('set up and sign back in across screen sizes', async ({ page }, info) => {
     await inspect('member');
     await page.getByRole('button', { name: 'Join a chapter' }).click();
     await expect(page.getByText('Membership confirmed')).toBeVisible();
+    await page.getByRole('link',{name:'My hours',exact:true}).click();
+    await expect(page.getByText('No hours recorded yet.')).toBeVisible();
+    await expect(page.getByRole('link',{name:'Members'})).toHaveCount(0);
+    await inspect('ledger');
     await page.getByText('Sign out').click();
     await page.getByText('Forgot password?').click();
     await expect(page.getByText(/Email recovery is off/)).toBeVisible();
@@ -94,7 +98,7 @@ test('set up and sign back in across screen sizes', async ({ page }, info) => {
     await page.getByText('Save role').click();
     await expect(page.getByRole('status')).toContainText('Role updated');
     await inspect('roster');
-    await page.getByText('Back to chapters').click();
+    await page.getByRole('link',{name:'Home'}).click();
     await page.getByText('Settings').click();
     await page.getByLabel('Organization name').fill('Community pantry');
     await page.getByText('Save settings').click();

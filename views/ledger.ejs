@@ -1,0 +1,17 @@
+<% const duration = n => Math.floor(n/60)+' h '+n%60+' min';
+   const full = current === '/hours'; %>
+<section class="summary" aria-label="Volunteer hours">
+  <p>Approved<strong><%= duration(ledger.totals.approved) %></strong></p>
+  <p>Pending<strong><%= duration(ledger.totals.pending) %></strong></p>
+  <% if(!full) { %><a href="/hours">View history</a><% } %>
+</section>
+<% if(ledger.entries.length) { %>
+  <h2><%= full ? 'History' : 'Recent activity' %></h2>
+  <ul class="ledger">
+    <% for(const row of full ? ledger.entries : ledger.entries.slice(0,3)) { %>
+      <li><strong><%= row.activity || 'Untitled draft' %></strong>
+        <span><%= row.service_date %></span><span><%= row.minutes == null ? '—' : duration(row.minutes) %></span>
+        <span><%= row.status %></span></li>
+    <% } %>
+  </ul>
+<% } else { %><p>No hours recorded yet.</p><% } %>

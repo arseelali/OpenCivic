@@ -1,0 +1,17 @@
+<nav class="rail" aria-label="Workspace">
+  <%- include('brand') %>
+  <% const links = [['/','Home'],['/hours','My hours']];
+     if(user.role !== 'member') links.push(['/members','Members']);
+     if(user.role === 'operator') links.push(['/settings','Settings']);
+     for(const [path,label] of links) { %>
+    <a href="<%= path %>" <%- current === path ? 'aria-current="page"' : '' %>><%= label %></a>
+  <% } %>
+</nav>
+<main class="home">
+  <header>
+    <strong><%= current === '/' ? 'OpenCivic' : org.name %></strong>
+    <form action="/logout" method="post">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <button class="plain">Sign out</button>
+    </form>
+  </header>

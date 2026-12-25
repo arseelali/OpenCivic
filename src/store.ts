@@ -37,8 +37,8 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 2) return;
-    if (version !== 0 && version !== 1) throw new Error('Unsupported database version');
+    if (version === 3) return;
+    if (version !== 0 && version !== 1 && version !== 2) throw new Error('Unsupported database version');
     if (version === 0) db.exec(`
       CREATE TABLE organization (
         id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -62,7 +62,7 @@ export function openStore(directory: string) {
       ) STRICT;
       PRAGMA user_version = 1;
     `);
-    db.exec(`
+    if (version !== 2) db.exec(`
       ALTER TABLE accounts ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
       ALTER TABLE audit ADD COLUMN target INTEGER;
       CREATE TABLE resets (
@@ -71,6 +71,17 @@ export function openStore(directory: string) {
       ) STRICT;
       CREATE INDEX account_chapter ON accounts(chapter_id);
       PRAGMA user_version = 2;
+    `);
+    db.exec(`
+      CREATE TABLE hours (
+        id TEXT PRIMARY KEY, member INTEGER NOT NULL REFERENCES accounts(id),
+        chapter INTEGER NOT NULL REFERENCES chapters(id),
+        status TEXT NOT NULL, minutes INTEGER CHECK(minutes >= 0),
+        activity TEXT NOT NULL, service_date TEXT NOT NULL, details TEXT NOT NULL,
+        revision INTEGER NOT NULL, updated INTEGER NOT NULL
+      ) STRICT;
+      CREATE INDEX member_hours ON hours(member,updated DESC);
+      PRAGMA user_version = 3;
     `);
   });
 
@@ -106,6 +117,15 @@ export function openStore(directory: string) {
   }
   return {
     organization,
+    personalHours(member: number) {
+      const totals = db.prepare(`SELECT
+        coalesce(sum(minutes) FILTER(WHERE status='approved'),0) approved,
+        coalesce(sum(minutes) FILTER(WHERE status='pending'),0) pending
+        FROM hours WHERE member=?`).get(member);
+      const entries = db.prepare(`SELECT id, activity, status, minutes, service_date
+        FROM hours WHERE member=? ORDER BY updated DESC`).all(member);
+      return { totals, entries };
+    },
     close: () => db.close(),
     validKey: (key: string) => !organization() && key.length === 32 && readFileSync(keyPath, 'utf8') === key,
     setup(org: Organization, account: Account) {

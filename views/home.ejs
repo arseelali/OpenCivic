@@ -1,18 +1,9 @@
 <%- include('head', {title: org.name}) %>
-<main class="home">
-  <header>
-    <%- include('brand') %>
-    <form action="/logout" method="post">
-      <input type="hidden" name="csrf" value="<%= csrf %>">
-      <button class="plain">Sign out</button>
-    </form>
-  </header>
+<%- include('workspace') %>
   <h1><%= org.name %></h1>
   <p><%= user.name %> · <%= roles[user.role] %> · <%= user.chapter %></p>
+  <%- include('ledger') %>
   <% if(user.role !== 'member') { %>
-    <nav><a href="/members">Members</a>
-      <% if(user.role === 'operator') { %><a href="/settings">Settings</a><% } %>
-    </nav>
     <h2>Chapters</h2>
     <p>Share a join code privately to invite members to that chapter.</p>
     <% if(notice) { %><p role="status"><%= notice %></p><% } %>
@@ -42,7 +33,7 @@
     <% } %>
   <% } else { %>
     <h2>Membership confirmed</h2>
-    <p>You’ve joined <strong><%= user.chapter %></strong>. Hour tracking is planned for the next milestone.</p>
+    <p>You’ve joined <strong><%= user.chapter %></strong>.</p>
   <% } %>
 </main>
 <%- include('foot') %>

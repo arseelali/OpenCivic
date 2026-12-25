@@ -45,14 +45,15 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
       user: user?.revision === session.revision ? user : undefined,
       mailEnabled: Boolean(deliver), roster: [],
       roles: {operator:'Server operator',org_officer:'Organization officer',chapter_officer:'Chapter officer',member:'Member'},
-      zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
+      current: req.path, zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
     next();
   });
 
-  app.get('/', (_req, res) => {
+  app.get(['/', '/hours'], (_req, res) => {
     const { org, user, session } = res.locals;
     if (!org || !user) return res.redirect(org ? '/login' : '/setup');
-    res.render('home', {
+    res.render(_req.path === '/' ? 'home' : 'hours', {
+      ledger: db.personalHours(user.id),
       chapters: db.chapters(user),
       notice: session.notice,
     });
@@ -156,7 +157,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   app.post('/chapters', operator, (req, res) => {
     const parsed = name.safeParse(req.body.chapter);
     if (!parsed.success || !db.addChapter(res.locals.user.id, parsed.data)) {
-      return res.status(422).render('home', { chapters: db.chapters(res.locals.user), error: 'Choose a unique chapter name.' });
+      return res.status(422).render('home', { ledger: db.personalHours(res.locals.user.id), chapters: db.chapters(res.locals.user), error: 'Choose a unique chapter name.' });
     }
     res.locals.session.notice = 'Chapter created.';
     res.redirect(303, '/');

@@ -137,10 +137,25 @@ test('email code retries are bounded and repeated requests are throttled', async
   assert.equal(mail.length,1);
 });
 
+test('personal ledger separates approved minutes, pending time and other accounts', async t => {
+  const {site, admin} = await install(t);
+  const code = (await admin('/')).match(/<code>([^<]+)/)[1];
+  const other = client(site);
+  await other('/join');
+  await other('/join', {...account,email:'other@example.org',code});
+  const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
+  db.exec("INSERT INTO hours VALUES ('a',1,1,'approved',77,'Sorting','2026-01-01','{}',1,1),('b',1,1,'pending',13,'Packing','2026-01-02','{}',1,2)");
+  db.close();
+  const html = await admin('/hours');
+  assert.match(html,/1 h 17 min/);
+  assert.match(html,/0 h 13 min/);
+  assert.doesNotMatch(await other('/hours'),/Sorting|Packing|1 h 17 min/);
+});
+
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec('DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');
