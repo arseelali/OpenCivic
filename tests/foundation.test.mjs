@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixture } from './fixture.mjs';
 import { DatabaseSync } from 'node:sqlite';
+import { zipSync,strToU8 } from 'fflate';
 
 function client(site) {
   let cookie = '';
@@ -123,6 +124,35 @@ test('custom conditional fields and private answers',async t=>{
   await admin(url,{extra3:'Excellent'});
   assert.match(await admin(path),/Excellent/);
   assert.doesNotMatch(await member(path),/Excellent|Officer rating/);
+});
+test('operator import preview, validation and retry',async t=>{
+  const {admin,member}=await submission(t);
+  await member('/imports',null,403);
+  const book=zipSync({
+    'xl/workbook.xml':strToU8('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Members" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+    'xl/_rels/workbook.xml.rels':strToU8('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'),
+    'xl/worksheets/sheet1.xml':strToU8('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+
+      [['name','email','chapter'],['Morgan','morgan@example.org','Central']].map((cells,i)=>
+        '<row r="'+(i+1)+'">'+cells.map((v,j)=>'<c r="'+'ABC'[j]+(i+1)+'" t="inlineStr"><is><t>'+v+'</t></is></c>').join('')+'</row>').join('')+
+      '</sheetData></worksheet>'),
+  });
+  const excel=new FormData();
+  excel.set('kind','members');excel.set('sheet',new Blob([book]),'members.xlsx');
+  assert.match(await admin('/imports',excel,200),/Morgan/);
+  async function upload(kind,csv){
+    const form=new FormData();
+    form.set('kind',kind);form.set('approved','on');form.set('sheet',new Blob([csv]),'test.csv');
+    const page=await admin('/imports',form,200);
+    return page.match(/name="token" value="([^"]+)"/)?.[1];
+  }
+  const csv='email,activity,minutes,date\nnew@example.org,Prep,60,2025-03-04';
+  assert.equal(await upload('hours',csv),undefined);
+  const token=await upload('members','name,email,chapter\nAlex,new@example.org,Central');
+  assert.ok(token);
+  await admin('/imports',{token},200);
+  await admin('/imports',{token},409);
+  for(let i=0;i<2;i++)await admin('/imports',{token:await upload('hours',csv)},200);
+  assert.equal((await admin('/review.csv')).match(/"Prep","approved","60","60"/g).length,1);
 });
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
@@ -419,7 +449,7 @@ test('chapter boundaries protect evidence, review and CSV, including direct requ
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TABLE fields; DROP TABLE answers; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TABLE fields; DROP TABLE answers; DROP TABLE imported; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

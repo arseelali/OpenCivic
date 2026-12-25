@@ -7,6 +7,7 @@ import { openStore } from './store.ts';
 import multer from 'multer';
 import { mountHours } from './hours.ts';
 import { mountMembership } from './membership.ts';
+import { mountImports } from './imports.ts';
 import { mountFields,customFields } from './fields.ts';
 import { icon, serviceDate, durationLabel } from './ui.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
@@ -43,6 +44,13 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
   app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
 
+  app.post('/imports',(req,res,next)=>{
+    const session=auth.lookup(req);
+    const actor=session?.userId && db.user(session.userId);
+    if(!actor || actor.role!=='operator' || actor.revision!==session?.revision) return res.sendStatus(403);
+    multer({limits:{files:1,fileSize:2_000_000,fields:8}}).single('sheet')(req,res,error=>
+      error?res.status(422).send('Upload one file up to 2 MB.'):next());
+  });
   app.post(['/profiles/:id','/join','/answers/:subject'], (req,res,next)=>{
     if (!req.is('multipart/form-data')) return next();
     const session=auth.lookup(req);
@@ -86,6 +94,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
 
   app.post(['/account','/profiles/:id/reset'],limit);
   mountFields(app,db);
+  mountImports(app,db);
   mountMembership(app,db,passwordRules,deliver);
   mountHours(app,db.hours);
   app.get(['/', '/hours'], (_req, res) => {

@@ -39,7 +39,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
+    if (version === 12 || version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -164,6 +164,12 @@ export function openStore(directory: string) {
         required INTEGER,enabled INTEGER,position INTEGER,parent INTEGER,expected TEXT) STRICT;
       CREATE TABLE answers(subject TEXT,field INTEGER,value TEXT,content BLOB,PRIMARY KEY(subject,field)) STRICT;
       PRAGMA user_version=11;
+    `);
+  });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===11) db.exec(`
+      CREATE TABLE imported(key TEXT PRIMARY KEY,entry TEXT UNIQUE) STRICT;
+      PRAGMA user_version=12;
     `);
   });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();

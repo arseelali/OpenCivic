@@ -1,0 +1,26 @@
+<%- include('head',{title:'Import'}) %><%- include('workspace') %>
+<h1>Import members and hours</h1>
+<div class="sections">
+<% if(codes.length){ %><section class="sheet panel">
+<h2>Private setup codes</h2><p>Give each member only their own code for the reset page. Codes expire in 15 minutes. Email recovery can issue a new code.</p>
+<% for(const item of codes){ %><p><%= item.email %><code><%= item.code %></code></p><% } %>
+</section><% } %>
+<% if(items.length){ %><section class="sheet panel stack">
+<h2>Preview · <%= items.length %> rows <%= approved?'· approved hours':'' %></h2>
+<% for(const [i,item] of items.entries()){ %>
+<p><strong><%= i+2 %> · <%= item.error || 'Ready' %></strong> · <%= Object.values(item.row).join(' · ') %></p>
+<% } %>
+<% if(items.every(i=>!i.error || i.error==='Duplicate')){ %>
+<form method="post"><input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="token" value="<%= token %>">
+<button>Confirm import and skip duplicates</button></form>
+<% }else{ %><p>Correct invalid rows and preview again. Nothing has been saved.</p><% } %>
+</section><% } %>
+<form method="post" enctype="multipart/form-data" class="sheet panel stack">
+<input type="hidden" name="csrf" value="<%= csrf %>">
+<label>Import type<select name="kind"><option value="members">Members</option><option value="hours">Hours</option></select></label>
+<p>Map columns by header in any order. Use personal email addresses. Only upload trusted workbooks.</p>
+<p>Members · name, email, chapter<br>Hours · email, activity, date (YYYY-MM-DD), minutes. Optional description and reference. Use distinct references for identical shifts.</p>
+<label>CSV or XLSX first sheet · 500 rows and 2 MB maximum<input type="file" name="sheet" accept=".csv,.xlsx" required></label>
+<label><input type="checkbox" name="approved">I verified these historical hours. Import them as approved.</label>
+<button>Preview import</button>
+</form></div></main><%- include('foot') %>
