@@ -4,7 +4,7 @@
 <div class="page-title">
   <div><span class="eyebrow"><%= prefs.prefix %>-<%= String(person.id).padStart(6,'0') %></span>
     <h1><%= person.name %></h1><p><%= person.chapter %> · <%= roles[person.role] %></p>
-    <p><%= person.email %></p></div>
+    <p><%= person.status %> · <%= person.email %></p></div>
   <% if(prefs.photos && person.hasPhoto){ %><img width="112" height="112" class="portrait" alt="Profile photo" src="<%= url %>/photo"><% } %>
 </div>
 <div class="sections">

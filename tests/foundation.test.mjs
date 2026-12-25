@@ -65,6 +65,24 @@ test('member profiles, privacy, photo policy and account changes',async t=>{
   await member('/login',{email:'other@example.org',password:'NewSecret1'});
   assert.match(await member('/profiles/2'),/Changed/);
 });
+test('membership lifecycle blocks stale access and restores history',async t=>{
+  const {admin,member}=await submission(t);
+  const change={ids:2,status:'suspended',confirm:'yes'};
+  await admin('/membership/status',change,422);
+  await admin('/membership/status',{...change,reason:'Pause'});
+  await member('/hours',null,302);
+  const login={...account,email:'volunteer@example.org'};
+  await member('/login');
+  await member('/login',login,403);
+  for(const status of ['alumni','inactive','active']){
+    await admin('/membership/status',{...change,status});
+    await member('/login',login);
+    assert.match(await member('/hours'),/Cleanup/);
+    await member('/hours/new',null,status==='active'?302:403);
+    await member('/logout',{});
+    await member('/login');
+  }
+});
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
   await admin('/chapters', { chapter: 'West' });
@@ -360,7 +378,7 @@ test('chapter boundaries protect evidence, review and CSV, including direct requ
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec(' DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

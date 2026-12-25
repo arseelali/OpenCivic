@@ -27,4 +27,5 @@
   <button type="button" class="plain theme" data-theme-switch aria-label="Switch light or dark theme" title="Switch light or dark theme"><%- icon('moon') %><%- icon('sun') %></button></div>
 </header>
 <main class="home" id="main">
+<% if(user.status!=='active'){ %><p class="warning">Membership is <%= user.status %>. Your hours are read-only.</p><% } %>
 <% if(notice) { %><p class="notice" role="status"><%= notice %></p><% } %>

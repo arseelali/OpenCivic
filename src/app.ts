@@ -65,7 +65,14 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
       return res.status(403).send('This form expired. Reload the page and try again.');
     }
     const session = existing ?? auth.renew(req, res);
+    db.db.prepare("UPDATE profiles SET status='active',until_time=NULL,reason='' WHERE status='suspended' AND until_time<=?").run(Date.now());
     const user = session.userId ? db.user(session.userId) : undefined;
+    if(user && user.status!=='active' && user.revision===session.revision) {
+      user.role='member';
+      if(!['inactive','alumni'].includes(user.status) ||
+        (req.method==='POST' && !['/logout','/account'].includes(req.path)) ||
+        req.path.startsWith('/hours/')) return res.sendStatus(403);
+    }
     res.locals = { session, csrf: session.csrf, org: db.organization(),
       user: user?.revision === session.revision ? user : undefined,
       mailEnabled: Boolean(deliver), roster: [],
@@ -173,6 +180,9 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     if (!valid || !row) return res.status(401).render('access', {
       page: 'login', values: req.body, error: 'Check your email and password and try again.',
     });
+    const current=db.user(Number(row.id));
+    if(!current || current.revision!==row.revision || !['active','inactive','alumni'].includes(current.status))
+      return res.status(403).render('access',{page:'login',values:req.body,error:'Account unavailable. Contact an officer.'});
     auth.renew(req, res, Number(row.id), Number(row.revision));
     res.redirect(303, '/');
   });

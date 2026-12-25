@@ -6,7 +6,7 @@
   <h1><%= full?'My hours':'Welcome back, '+user.name %></h1></div>
   <div class="actions">
     <% if(full) { %><a class="secondary" href="/hours.csv" download><%- icon('download') %>Export CSV</a><% } %>
-    <a class="primary" href="/hours/new"><%- icon('plus') %>Log hours</a>
+    <% if(user.status==="active"){ %><a class="primary" href="/hours/new"><%- icon('plus') %>Log hours</a><% } %>
   </div>
 </div>
 <section class="summary totals" aria-label="Volunteer hours">
@@ -38,15 +38,15 @@
         <tbody>
         <% for(const row of list) { const draft=row.status==='draft'; %>
           <tr>
-            <th scope="row"><a href="/<%= draft?'hours':'records' %>/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a></th>
+            <th scope="row"><a href="/<%= draft && user.status==="active"?'hours':'records' %>/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a></th>
             <td><%= serviceDate(row.service_date) %></td>
             <td class="time"><%= row.minutes == null ? '—' : durationLabel(row.minutes) %></td>
             <td><span class="badge <%= row.status %>"><%= row.status==='correction'?'Correction needed':row.status %></span></td>
             <td><div class="actions">
-              <% if(['draft','pending','correction'].includes(row.status)) { %>
+              <% if(user.status==="active" && ['draft','pending','correction'].includes(row.status)) { %>
                 <a class="plain" href="/hours/<%= row.id %>"><%- icon('edit') %>Edit</a>
               <% } %>
-              <% if(draft || row.status==='pending') { %><%- include('delete',{item:row,compact:true}) %><% } %>
+              <% if(user.status==='active' && (draft || row.status==='pending')) { %><%- include('delete',{item:row,compact:true}) %><% } %>
             </div></td>
           </tr>
         <% } %>
@@ -56,7 +56,7 @@
     <% } else { %>
     <div class="empty sheet"><%- icon('document') %><strong>No hours recorded yet.</strong>
       <p>Log your first activity to save a draft or send it for review.</p>
-      <a href="/hours/new">Add an activity <%- icon('next') %></a>
+      <% if(user.status==="active"){ %><a href="/hours/new">Add an activity <%- icon('next') %></a><% } %>
     </div>
     <% } %>
   </section>

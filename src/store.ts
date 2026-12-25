@@ -7,6 +7,7 @@ import { hoursStore } from './hours.ts';
 export interface Organization { name: string; chapter: string; zone: string }
 export interface Account { name: string; email: string; passwordHash: string }
 export interface User {
+  status:string;
   id: number;
   chapter_id: number;
   revision: number;
@@ -38,7 +39,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 8 || version === 7 || version === 6 || version === 5) return;
+    if (version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -142,6 +143,14 @@ export function openStore(directory: string) {
       PRAGMA user_version=8;
     `);
   });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===8) db.exec(`
+      ALTER TABLE profiles ADD COLUMN status TEXT DEFAULT 'active';
+      ALTER TABLE profiles ADD COLUMN reason TEXT DEFAULT '';
+      ALTER TABLE profiles ADD COLUMN until_time INTEGER;
+      PRAGMA user_version=9;
+    `);
+  });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
   if (!organization()) {
@@ -205,8 +214,8 @@ export function openStore(directory: string) {
       return db.prepare('SELECT id,password_hash,revision FROM accounts WHERE email=?').get(email);
     },
     user(id: number) {
-      return db.prepare(`SELECT a.id,a.name,a.role,a.chapter_id,a.revision,c.name AS chapter
-        FROM accounts a JOIN chapters c ON c.id=a.chapter_id WHERE a.id=?`).get(id) as User | undefined;
+      return db.prepare(`SELECT a.id,a.name,a.role,a.chapter_id,a.revision,c.name AS chapter,p.status
+        FROM accounts a JOIN chapters c ON c.id=a.chapter_id JOIN profiles p ON p.account=a.id WHERE a.id=?`).get(id) as User | undefined;
     },
     chapters(actor: User) {
       if (actor.role === 'member') return [];
@@ -218,8 +227,8 @@ export function openStore(directory: string) {
     roster(actor: User) {
       if (actor.role === 'member') return [];
       const scope = actor.role === 'chapter_officer' ? actor.chapter_id : null;
-      return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter
-        FROM accounts a JOIN chapters c ON c.id=a.chapter_id
+      return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter,p.status
+        FROM profiles p JOIN accounts a ON p.account=a.id JOIN chapters c ON c.id=a.chapter_id
         WHERE ? IS NULL OR a.chapter_id=? ORDER BY c.name,a.name`).all(scope, scope);
     },
     settings(actor: User, name: string, zone: string) {
@@ -233,6 +242,7 @@ export function openStore(directory: string) {
         const current = this.user(actor.id);
         const other = this.user(target);
         if (!current || current.revision !== actor.revision || !other ||
+            current.status!=='active' || other.status!=='active' ||
             other.id === actor.id || other.role === 'operator') return false;
         if (current.role !== 'operator' && !(current.role === 'org_officer' &&
             other.role !== 'org_officer' && (role === 'chapter_officer' || role === 'member'))) return false;

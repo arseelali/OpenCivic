@@ -12,6 +12,13 @@ document.addEventListener('click', event => {
     root.dataset.theme = theme;
     try { localStorage.setItem('appearance',theme); } catch { /* This page only. */ }
   }
+  if(button.dataset.open==='confirm-status'){
+    const selected=Array.from(document.querySelectorAll('[name=ids]:checked'),box=>box.getAttribute('aria-label').slice(7));
+    document.querySelector('[data-selection]').textContent=selected.length
+      ? 'Set to '+button.form.elements.status.value+' and sign out '+selected.join(', ')+'.'
+      : 'Select at least one member first.';
+    button.form.elements.confirm.disabled=!selected.length;
+  }
   if (button.dataset.open) document.getElementById(button.dataset.open).showModal();
   if (button.hasAttribute('data-close')) button.closest('dialog').close();
 });

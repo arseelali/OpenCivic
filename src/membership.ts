@@ -12,7 +12,7 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
   const log=(user:User,id:number,action:string)=>db.prepare(
     'INSERT INTO audit(actor,chapter_id,target,action) VALUES(?,?,?,?)').run(user.id,user.chapter_id,id,action);
   const profile=(id:number)=>db.prepare(`SELECT a.id,a.name,a.email,a.role,a.chapter_id,c.name chapter,
-    p.bio,p.version,p.photo IS NOT NULL hasPhoto FROM accounts a JOIN chapters c ON c.id=a.chapter_id
+    p.bio,p.status,p.version,p.photo IS NOT NULL hasPhoto FROM accounts a JOIN chapters c ON c.id=a.chapter_id
     JOIN profiles p ON p.account=a.id WHERE a.id=?`).get(id);
   function access(user:User,id:number) {
     const person=profile(id);
@@ -21,7 +21,7 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     const own=user.id===id;
     const editable=own || user.role==='operator' || person.role==='member' ||
       (user.role==='org_officer' && person.role==='chapter_officer');
-    return {person,own,editable};
+    return {person,own,editable:editable && user.status==='active'};
   }
   const guard:RequestHandler=(req,res,next)=>{
     const result=access(res.locals.user,Number(req.params.id));
@@ -75,6 +75,29 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     }
     session.notice='Recovery requested. Recent requests may be rate limited.';
     res.redirect(303,'/profiles/'+person.id);
+  });
+  app.post('/membership/status',(req,res)=>{
+    const {user,session}=res.locals;
+    if(!user || user.role==='member') return res.sendStatus(403);
+    const {status,reason='',until,confirm}=req.body;
+    const ids=[...new Set([req.body.ids].flat().map(Number))];
+    const expiry=until?Date.parse(until+'T00:00:00Z'):null;
+    if(confirm!=='yes'||!ids.every(Number.isSafeInteger)||!['active','inactive','alumni','suspended'].includes(status)
+      || typeof reason!=='string'||reason.length>500 || (status==='suspended' &&
+      (!reason.trim() || (expiry!==null && !(expiry>Date.now()))))) return res.status(422).send('Select members and confirm. Suspension requires a reason and any expiry must be in the future.');
+    const ok=transaction(()=>{
+      if(ids.some(id=>store.user(id)?.role!=='member'||!access(user,id)?.editable)) return false;
+      for(const id of ids){
+        db.prepare('UPDATE profiles SET status=?,reason=?,until_time=?,version=version+1 WHERE account=?')
+          .run(status,reason.trim(),status==='suspended'?expiry:null,id);
+        invalidate(id);
+        log(user,id,'status_'+status);
+      }
+      return true;
+    });
+    if(!ok) return res.sendStatus(403);
+    session.notice='Membership updated for '+ids.length+'.';
+    res.redirect(303,'/members');
   });
   app.post('/member-settings',(req,res)=>{
     const {user,session}=res.locals;

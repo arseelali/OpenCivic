@@ -7,6 +7,22 @@
     <input type="search" data-filter placeholder="Name, email, chapter or role">
   </label>
 </div>
+<form id="status" action="/membership/status" method="post" class="add section-title">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <label>Change selected members to<select name="status">
+    <% for(const value of ['active','inactive','suspended','alumni']){ %><option><%= value %></option><% } %>
+  </select></label>
+  <button type="button" data-open="confirm-status">Update status</button>
+  <dialog id="confirm-status" aria-label="Confirm membership change">
+    <div class="stack">
+      <h2>Confirm membership change</h2><p data-selection></p>
+      <label>Reason (required for suspension)<textarea name="reason" maxlength="500"></textarea></label>
+      <label>End suspension at midnight UTC (optional)<input type="date" name="until"></label>
+      <div class="actions"><button type="button" data-close class="plain">Cancel</button>
+      <button name="confirm" value="yes">Confirm changes</button></div>
+    </div>
+  </dialog>
+</form>
 <div class="sheet">
   <table>
     <thead><tr><th>Member</th><th>Chapter</th><th>Role</th><th><span class="sr-only">Actions</span></th></tr></thead>
@@ -15,9 +31,11 @@
         <tr data-item="<%= [person.name,person.email,person.chapter,roles[person.role]].join(' ') %>">
           <th scope="row"><div class="identity"><span class="avatar" aria-hidden="true"><%= Array.from(person.name)[0] %></span>
             <div><a href="/profiles/<%= person.id %>"><%= person.name %></a><%= person.id===user.id?' (you)':'' %><small><%= person.email %></small></div></div></th>
-          <td><%= person.chapter %></td><td><%= roles[person.role] %></td>
+          <td><%= person.chapter %></td><td><%= roles[person.role] %>
+            <% if(person.role==='member'){ %><label><input form="status" type="checkbox" name="ids" value="<%= person.id %>" aria-label="Select <%= person.name %>"><%= person.status %></label><% } %>
+          </td>
           <td>
-            <% if(person.id!==user.id && person.role!=='operator' &&
+            <% if(person.status==='active' && person.id!==user.id && person.role!=='operator' &&
               (user.role==='operator' || (user.role==='org_officer' && person.role!=='org_officer'))) { %>
               <div class="actions"><button class="secondary" data-open="role-<%= person.id %>">Change role</button></div>
               <dialog id="role-<%= person.id %>" aria-labelledby="title-<%= person.id %>">

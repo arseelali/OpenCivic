@@ -4,7 +4,7 @@
    const actions=[];
    if(officer && row.status==='pending' && (!own || policy.self_approve))
      actions.push(['approve',own?'Approve my own hours':'Approve'],['adjust','Adjust minutes'],['correct','Request correction'],['reject','Reject']);
-   if(own && ['rejected','revoked'].includes(row.status)) actions.push(['appeal','Appeal decision']);
+   if(user.status==='active' && own && ['rejected','revoked'].includes(row.status)) actions.push(['appeal','Appeal decision']);
    if(officer && (!own || policy.self_approve)) {
      if(row.status==='approved') actions.push(['revoke','Revoke approval']);
      if((row.status==='appealed' && user.role==='org_officer') ||
@@ -35,7 +35,7 @@
     <section><h2>Description</h2><p class="prose"><%= data.description %></p></section>
     <% if(files.length) { %><section><h2>Evidence</h2><%- include('files') %></section><% } %>
     <% if(['pending','appealed','escalated'].includes(row.status) && warnings.length) { %><p class="warning"><%= warnings.join(' ') %></p><% } %>
-    <% if(own && ['pending','correction','draft'].includes(row.status)) { %>
+    <% if(user.status==='active' && own && ['pending','correction','draft'].includes(row.status)) { %>
       <div class="actions"><a class="secondary" href="/hours/<%= row.id %>"><%- icon('edit') %>Edit <%= row.status==='draft'?'draft':'submission' %></a>
         <% if(row.status!=='correction') { %><%- include('delete',{item:row,compact:false}) %><% } %>
       </div>
