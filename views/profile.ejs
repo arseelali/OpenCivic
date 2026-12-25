@@ -1,0 +1,46 @@
+<%- include('head',{title:'Member profile'}) %>
+<%- include('workspace') %>
+<% const url='/profiles/'+person.id; %>
+<div class="page-title">
+  <div><span class="eyebrow"><%= prefs.prefix %>-<%= String(person.id).padStart(6,'0') %></span>
+    <h1><%= person.name %></h1><p><%= person.chapter %> · <%= roles[person.role] %></p>
+    <p><%= person.email %></p></div>
+  <% if(prefs.photos && person.hasPhoto){ %><img width="112" height="112" class="portrait" alt="Profile photo" src="<%= url %>/photo"><% } %>
+</div>
+<div class="sections">
+<% if(editable){ %>
+<form method="post" action="<%= url %>" class="sheet panel stack" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <input type="hidden" name="version" value="<%= person.version %>">
+  <label>Full name<input name="name" required maxlength="100" value="<%= person.name %>"></label>
+  <label>Biography (optional)<textarea name="bio" maxlength="1000" rows="4"><%= person.bio %></textarea></label>
+  <% if(prefs.photos){ %><label>Optional photo · JPEG, PNG or WebP up to 5 MB<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label><% } %>
+  <% if(person.hasPhoto){ %><label><input type="checkbox" name="remove">Remove stored photo</label><% } %>
+  <button>Save profile</button>
+</form>
+<% } else { %><p class="prose"><%= person.bio %></p><% } %>
+<% if(own){ %>
+<form method="post" action="/account" class="sheet panel stack">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <h2>Account security</h2>
+  <label>Personal email<small>Do not use a school-issued email address.</small><input type="email" name="email" value="<%= person.email %>" required autocomplete="username"></label>
+  <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+  <label><input type="checkbox" id="change-secret">Change password</label>
+  <fieldset disabled hidden id="secret-fields" class="stack"><%- include('passwords',{page:'reset'}) %></fieldset>
+  <button>Save account and sign out</button>
+</form>
+<% if(user.role==='operator'){ %>
+<form method="post" action="/member-settings" class="sheet panel stack">
+  <h2>Organization profile settings</h2>
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <label>Member ID prefix<small>Changes the prefix for all members. Numbers stay the same.</small><input name="prefix" required pattern="[A-Za-z0-9]{1,12}" value="<%= prefs.prefix %>"></label>
+  <label><input type="checkbox" name="photos" <%= prefs.photos?'checked':'' %>>Allow optional photos. Turning this off hides existing photos.</label>
+  <button>Save member settings</button>
+</form>
+<% }}else if(editable){ %>
+<form method="post" action="<%= url %>/reset">
+  <input type="hidden" name="csrf" value="<%= csrf %>">
+  <% if(mailEnabled){ %><button>Send password reset email</button><% }else{ %><p>Email recovery is off.</p><% } %>
+</form>
+<% } %>
+</div></main><%- include('foot') %>

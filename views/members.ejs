@@ -14,7 +14,7 @@
       <% for(const person of roster) { %>
         <tr data-item="<%= [person.name,person.email,person.chapter,roles[person.role]].join(' ') %>">
           <th scope="row"><div class="identity"><span class="avatar" aria-hidden="true"><%= Array.from(person.name)[0] %></span>
-            <div><%= person.name %><%= person.id===user.id?' (you)':'' %><small><%= person.email %></small></div></div></th>
+            <div><a href="/profiles/<%= person.id %>"><%= person.name %></a><%= person.id===user.id?' (you)':'' %><small><%= person.email %></small></div></div></th>
           <td><%= person.chapter %></td><td><%= roles[person.role] %></td>
           <td>
             <% if(person.id!==user.id && person.role!=='operator' &&

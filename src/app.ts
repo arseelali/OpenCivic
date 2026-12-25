@@ -6,6 +6,7 @@ import { hash, matches, sessions } from './auth.ts';
 import { openStore } from './store.ts';
 import multer from 'multer';
 import { mountHours } from './hours.ts';
+import { mountMembership } from './membership.ts';
 import { icon, serviceDate, durationLabel } from './ui.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
@@ -41,6 +42,12 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
   app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
 
+  app.post('/profiles/:id', (req,res,next)=>{
+    if (!req.is('multipart/form-data')) return next();
+    if (!auth.lookup(req)?.userId) return res.sendStatus(403);
+    multer({limits:{files:1,fileSize:5_000_000,fields:12,fieldSize:12000}})
+      .single('photo')(req,res,error=>error?res.status(422).send('Check your photo. Maximum size is 5 MB.'):next());
+  });
   app.post('/hours/:id', (req,res,next)=>{
     if (!req.is('multipart/form-data')) return next();
     if (!auth.lookup(req)?.userId) return res.sendStatus(403);
@@ -68,6 +75,8 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     next();
   });
 
+  app.post(['/account','/profiles/:id/reset'],limit);
+  mountMembership(app,db,passwordRules,deliver);
   mountHours(app,db.hours);
   app.get(['/', '/hours'], (_req, res) => {
     const { org, user, session } = res.locals;

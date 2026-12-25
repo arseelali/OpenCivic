@@ -43,6 +43,28 @@ async function install(t, deliver) {
   return { site, admin };
 }
 
+test('member profiles, privacy, photo policy and account changes',async t=>{
+  const {admin,member}=await submission(t);
+  await member('/profiles/1',null,404);
+  assert.match(await member('/profiles/2'),/OC-000002/);
+  const form=new FormData();
+  form.set('name','Taylor'); form.set('bio','Helper'); form.set('version','0');
+  form.set('photo',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64')]),'avatar.png');
+  await member('/profiles/2',form);
+  assert.match(await admin('/profiles/2'),/Helper/);
+  await admin('/profiles/2/photo');
+  await admin('/member-settings',{prefix:'HELP'});
+  await member('/profiles/2/photo',null,404);
+  assert.match(await member('/profiles/2'),/HELP-000002/);
+  await admin('/profiles/2',{version:1,name:'Taylor',bio:'Changed'});
+  await member('/profiles/2',{version:1,name:'Stale'},409);
+  await member('/account',{email:'other@example.org',current:'bad'},403);
+  await member('/account',{email:'other@example.org',current:account.password,password:'NewSecret1',confirmation:'NewSecret1'});
+  await member('/profiles/2',null,404);
+  await member('/login');
+  await member('/login',{email:'other@example.org',password:'NewSecret1'});
+  assert.match(await member('/profiles/2'),/Changed/);
+});
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
   await admin('/chapters', { chapter: 'West' });
@@ -338,7 +360,7 @@ test('chapter boundaries protect evidence, review and CSV, including direct requ
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec('DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

@@ -23,7 +23,8 @@
 </aside>
 <header class="bar">
   <div class="identity"><%- icon('building') %><div><strong><%= org.name %></strong><small><%= user.chapter %></small></div></div>
-  <button type="button" class="plain theme" data-theme-switch aria-label="Switch light or dark theme" title="Switch light or dark theme"><%- icon('moon') %><%- icon('sun') %></button>
+  <div class="actions"><a href="/profiles/<%= user.id %>">My profile</a>
+  <button type="button" class="plain theme" data-theme-switch aria-label="Switch light or dark theme" title="Switch light or dark theme"><%- icon('moon') %><%- icon('sun') %></button></div>
 </header>
 <main class="home" id="main">
 <% if(notice) { %><p class="notice" role="status"><%= notice %></p><% } %>

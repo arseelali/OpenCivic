@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.3 development** — [Blueprint][18] · [Latest handoff][38]
+**v0.3 development** — [Blueprint][18] · [Latest handoff][39]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.3 · Private profiles, photos and account security | [0039][39] |
 | v0.3 approval, profile privacy, status, transfers, removal and imports | [0038 owner decisions][38] |
 | v0.3 member management, photos, status, transfers, custom fields, imports and removal | [0037 proposed checkpoints and open policies][37] |
 | Feature completion, accessibility and final UI/UX review before the release candidate | [0037 sequencing][37] |
@@ -109,4 +110,5 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [35]: 0035-hour-policy.md
 [36]: 0036-workspace-redesign.md
 [37]: 0037-feature-sequence-and-membership.md
+[39]: 0039-membership-1.md
 [38]: 0038-membership-approval.md

@@ -28,6 +28,10 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelector('#change-secret')?.addEventListener('change',event=>{
+    const fields=document.querySelector('#secret-fields');
+    fields.hidden=fields.disabled=!event.target.checked;
+  });
   document.querySelector('dialog[data-error]')?.showModal();
   const filter = document.querySelector('[data-filter]');
   if (!filter) return;

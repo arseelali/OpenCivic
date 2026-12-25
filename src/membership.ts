@@ -1,0 +1,114 @@
+import type { Express, RequestHandler } from 'express';
+import type { openStore, User } from './store.ts';
+import { hash,matches } from './auth.ts';
+import { changedMessage,resetMessage,type Delivery } from './mail.ts';
+import { fileTypeFromBuffer } from 'file-type';
+import { z } from 'zod';
+
+type Store=ReturnType<typeof openStore>;
+export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[],deliver?:Delivery) {
+  const {db,transaction,invalidate}=store;
+  const settings=()=>db.prepare('SELECT * FROM member_settings').get()!;
+  const log=(user:User,id:number,action:string)=>db.prepare(
+    'INSERT INTO audit(actor,chapter_id,target,action) VALUES(?,?,?,?)').run(user.id,user.chapter_id,id,action);
+  const profile=(id:number)=>db.prepare(`SELECT a.id,a.name,a.email,a.role,a.chapter_id,c.name chapter,
+    p.bio,p.version,p.photo IS NOT NULL hasPhoto FROM accounts a JOIN chapters c ON c.id=a.chapter_id
+    JOIN profiles p ON p.account=a.id WHERE a.id=?`).get(id);
+  function access(user:User,id:number) {
+    const person=profile(id);
+    if(!person || !user || (user.id!==id && (user.role==='member' ||
+      (user.role==='chapter_officer' && user.chapter_id!==person.chapter_id)))) return;
+    const own=user.id===id;
+    const editable=own || user.role==='operator' || person.role==='member' ||
+      (user.role==='org_officer' && person.role==='chapter_officer');
+    return {person,own,editable};
+  }
+  const guard:RequestHandler=(req,res,next)=>{
+    const result=access(res.locals.user,Number(req.params.id));
+    if(!result) return res.sendStatus(404);
+    Object.assign(res.locals,result,{prefs:settings()});
+    next();
+  };
+  app.get('/profiles/:id',guard,(_req,res)=>{
+    res.render('profile',{notice:res.locals.session.notice});
+    delete res.locals.session.notice;
+  });
+  app.get('/profiles/:id/photo',guard,(_req,res)=>{
+    const {prefs,person}=res.locals;
+    if(!prefs.photos || !person.hasPhoto) return res.sendStatus(404);
+    const file=db.prepare('SELECT photo,mime FROM profiles WHERE account=?').get(person.id)!;
+    res.type(String(file.mime)).send(Buffer.from(file.photo as Uint8Array));
+  });
+  app.post('/profiles/:id',guard,async(req,res)=>{
+    const {user,person,session}=res.locals;
+    if(!res.locals.editable) return res.sendStatus(403);
+    const parsed=z.object({name:z.string().trim().min(1).max(100),bio:z.string().trim().max(1000).default(''),
+      version:z.coerce.number().int()}).safeParse(req.body);
+    if(!parsed.success) return res.sendStatus(422);
+    const file=req.file;
+    const kind=file && await fileTypeFromBuffer(file.buffer).catch(()=>undefined);
+    if(file && (!kind || !['jpg','png','webp'].includes(kind.ext)))
+      return res.status(422).send('Choose a JPEG, PNG or WebP photo.');
+    const {name,bio,version}=parsed.data;
+    const ok=transaction(()=>{
+      if(store.user(user.id)?.revision!==user.revision || !access(user,person.id)?.editable ||
+         (file && !settings().photos)) return false;
+      if(!db.prepare('UPDATE profiles SET bio=?,version=version+1 WHERE account=? AND version=?')
+        .run(bio,person.id,version).changes) return false;
+      db.prepare('UPDATE accounts SET name=? WHERE id=?').run(name,person.id);
+      if(file || req.body.remove) db.prepare('UPDATE profiles SET photo=?,mime=? WHERE account=?')
+        .run(file?.buffer??null,kind?.mime??null,person.id);
+      log(user,person.id,'profile_edit');
+      return true;
+    });
+    if(!ok) return res.status(409).send('Profile or permissions changed. Reload before editing.');
+    session.notice='Profile saved.';
+    res.redirect(303,'/profiles/'+person.id);
+  });
+  app.post('/profiles/:id/reset',guard,(req,res)=>{
+    const {user,person,editable,own,session}=res.locals;
+    if(!editable || own || !deliver) return res.sendStatus(403);
+    const code=store.emailCode(person.email);
+    if(code) {
+      log(user,person.id,'request_recovery');
+      void deliver(person.email,resetMessage(code)).catch(()=>console.error('Recovery email delivery failed.'));
+    }
+    session.notice='Recovery requested. Recent requests may be rate limited.';
+    res.redirect(303,'/profiles/'+person.id);
+  });
+  app.post('/member-settings',(req,res)=>{
+    const {user,session}=res.locals;
+    if(user?.role!=='operator') return res.sendStatus(403);
+    const prefix=z.string().trim().regex(/^[A-Za-z0-9]{1,12}$/).safeParse(req.body.prefix);
+    if(!prefix.success) return res.sendStatus(422);
+    transaction(()=>{
+      db.prepare('UPDATE member_settings SET prefix=?,photos=?').run(prefix.data,Number(req.body.photos==='on'));
+      log(user,user.id,'member_settings');
+    });
+    session.notice='Member settings saved.';
+    res.redirect(303,'/profiles/'+user.id);
+  });
+  app.post('/account',async(req,res)=>{
+    const {user}=res.locals;
+    if(!user) return res.sendStatus(403);
+    const parsed=z.object({email:z.string().trim().toLowerCase().max(254).pipe(z.email()),
+      current:z.string(),password:z.string().default(''),confirmation:z.string().default('')}).safeParse(req.body);
+    if(!parsed.success) return res.sendStatus(422);
+    const {email,current,password,confirmation}=parsed.data;
+    const old=profile(user.id)!;
+    if(password!==confirmation || (password && rules.some(rule=>!rule.pattern.test(password))))
+      return res.status(422).send('Check the password requirements and confirmation.');
+    if(!await matches(current,store.confirm(user))) return res.status(403).send('Check your current password.');
+    const secret=password?await hash(password):null;
+    const ok=transaction(()=>{
+      if(store.user(user.id)?.revision!==user.revision || (email!==old.email && store.credentials(email))) return false;
+      db.prepare('UPDATE accounts SET email=?,password_hash=coalesce(?,password_hash) WHERE id=?').run(email,secret,user.id);
+      invalidate(user.id);
+      log(user,user.id,'account_change');
+      return true;
+    });
+    if(!ok) return res.status(409).send('Account changed or address unavailable.');
+    if(deliver && secret) void deliver(String(old.email),changedMessage).catch(()=>console.error('Notification failed.'));
+    res.redirect(303,'/login');
+  });
+}

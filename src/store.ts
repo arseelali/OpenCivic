@@ -38,7 +38,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 7 || version === 6 || version === 5) return;
+    if (version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -129,6 +129,19 @@ export function openStore(directory: string) {
       PRAGMA user_version=7;
     `);
   });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===7) db.exec(`
+      CREATE TABLE member_settings(prefix TEXT, photos INTEGER) STRICT;
+      INSERT INTO member_settings VALUES('OC',1);
+      CREATE TABLE profiles(account INTEGER PRIMARY KEY REFERENCES accounts(id), bio TEXT DEFAULT '',
+        photo BLOB, mime TEXT, version INTEGER DEFAULT 0) STRICT;
+      INSERT INTO profiles(account) SELECT id FROM accounts;
+      CREATE TRIGGER make_profile AFTER INSERT ON accounts BEGIN
+        INSERT INTO profiles(account) VALUES(new.id);
+      END;
+      PRAGMA user_version=8;
+    `);
+  });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
   if (!organization()) {
@@ -161,6 +174,7 @@ export function openStore(directory: string) {
   }
   return {
     organization,
+    db,transaction,invalidate,
     hours: hoursStore(db, transaction),
     personalHours(member: number) {
       const totals = db.prepare(`SELECT
