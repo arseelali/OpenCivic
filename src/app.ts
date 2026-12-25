@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { z } from 'zod';
 import { hash, matches, sessions } from './auth.ts';
 import { openStore } from './store.ts';
+import { mountHours } from './hours.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
 const name = z.string().trim().min(1).max(100);
@@ -49,6 +50,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     next();
   });
 
+  mountHours(app,db.hours);
   app.get(['/', '/hours'], (_req, res) => {
     const { org, user, session } = res.locals;
     if (!org || !user) return res.redirect(org ? '/login' : '/setup');
@@ -178,13 +180,13 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     res.redirect(303, '/members');
   });
   app.get('/settings', operator, (_req, res) => {
-    res.render('settings', { roster: db.roster(res.locals.user), notice: res.locals.session.notice });
+      res.render('settings', { categories: db.hours.categories(), roster: db.roster(res.locals.user), notice: res.locals.session.notice });
     delete res.locals.session.notice;
   });
   app.post('/settings', operator, (req, res) => {
     const input = setup.pick({ organization:true, zone:true }).safeParse(req.body);
     if (!input.success) return res.status(422).render('settings', {
-      roster: db.roster(res.locals.user), error:'Enter a valid name and time zone.',
+      categories: db.hours.categories(), roster: db.roster(res.locals.user), error:'Enter a valid name and time zone.',
     });
     db.settings(res.locals.user, input.data.organization, input.data.zone);
     res.locals.session.notice = 'Organization settings saved.';

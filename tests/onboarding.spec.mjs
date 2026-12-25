@@ -85,6 +85,18 @@ test('set up and sign back in across screen sizes', async ({ page }, info) => {
     await expect(page.getByText('No hours recorded yet.')).toBeVisible();
     await expect(page.getByRole('link',{name:'Members'})).toHaveCount(0);
     await inspect('ledger');
+    await page.getByText('Log hours').click();
+    await page.getByLabel('Activity').fill('Pantry sorting');
+    await expect(page.getByRole('status')).toContainText('Draft saved');
+    await page.reload();
+    await expect(page.getByLabel('Activity')).toHaveValue('Pantry sorting');
+    await page.getByText('Start and end').click();
+    await page.getByLabel('Start time').fill('14:08');
+    await page.getByLabel('End time').fill('15:25');
+    await page.getByLabel('Description').fill('Sorted fresh produce');
+    await inspect('entry');
+    await page.getByText('Submit for review').click();
+    await expect(page.locator('.summary')).toContainText('1 h 17 min');
     await page.getByText('Sign out').click();
     await page.getByText('Forgot password?').click();
     await expect(page.getByText(/Email recovery is off/)).toBeVisible();

@@ -1,0 +1,105 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+import type { Express } from 'express';
+import { z } from 'zod';
+import type { User } from './store.ts';
+
+const short = z.string().trim().max(150).default('');
+const fields = z.object({
+  activity: short, date: short, category: short, supervisor: short, location: short,
+  description: z.string().trim().max(1500).default(''),
+  mode: z.enum(['duration','clock']).default('duration'),
+  hours: short, minutes: short, start: short, end: short,
+});
+type Fields = z.infer<typeof fields>;
+
+export function duration(data: Fields) {
+  if (data.mode === 'duration') {
+    if (!/^\d{0,2}$/.test(data.hours) || !/^[0-5]?\d?$/.test(data.minutes)) return null;
+    const total = Number(data.hours)*60 + Number(data.minutes);
+    return total > 0 && total <= 1440 ? total : null;
+  }
+  if (![data.start,data.end].every(time => z.iso.time({precision:-1}).safeParse(time).success)) return null;
+  const minute = (time:string) => Number(time.slice(0,2))*60 + Number(time.slice(3));
+  const total = minute(data.end)-minute(data.start);
+  return total > 0 ? total : null;
+}
+
+export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T) {
+  const find = (id:string, member:number) => db.prepare('SELECT * FROM hours WHERE id=? AND member=?').get(id,member);
+  return {
+    find,
+    categories: () => db.prepare('SELECT name FROM categories ORDER BY name').all().map(r=>String(r.name)),
+    addCategory: (name:string) => db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(name).changes,
+    save(user:User, id:string, revision:number, status:string, data:Fields) {
+      return transaction(() => {
+        const old = find(id,user.id);
+        if (old ? old.revision !== revision || !['draft','pending'].includes(String(old.status))
+          : revision !== 0 || db.prepare('SELECT id FROM hours WHERE id=?').get(id)) return false;
+        if (old?.status === 'pending' && status === 'draft') return false;
+        if (status === 'withdrawn' && old?.status !== 'pending') return false;
+        const details = status === 'withdrawn' ? String(old!.details) : JSON.stringify(data);
+        const saved = JSON.parse(details);
+        const now = Date.now();
+        db.prepare(`INSERT INTO hours VALUES(?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET status=excluded.status, minutes=excluded.minutes,
+          activity=excluded.activity, service_date=excluded.service_date, details=excluded.details,
+          revision=excluded.revision, updated=excluded.updated`)
+          .run(id,user.id,user.chapter_id,status,duration(saved),saved.activity,saved.date,details,revision+1,now);
+        if (status !== 'draft') db.prepare('INSERT INTO hour_history VALUES(?,?,?,?,?,?)')
+          .run(id,revision+1,user.id,status,details,now);
+        return true;
+      });
+    },
+  };
+}
+
+export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
+  app.post('/categories',(req,res)=>{
+    if (res.locals.user?.role !== 'operator') return res.sendStatus(403);
+    const name = z.string().trim().min(1).max(70).safeParse(req.body.category);
+    res.locals.session.notice = name.success && store.addCategory(name.data)
+      ? 'Category added.' : 'Choose a unique category name.';
+    res.redirect(303,'/settings');
+  });
+  app.get('/hours/new',(_req,res)=>{
+    if (!res.locals.user) return res.redirect('/login');
+    res.redirect('/hours/'+randomUUID()+'?new=1');
+  });
+  app.route('/hours/:id').all((req,res)=>{
+    const {user,org,session} = res.locals;
+    if (!user) return res.sendStatus(403);
+    const id = String(req.params.id);
+    if (!z.uuid().safeParse(id)) return res.sendStatus(404);
+    const old = store.find(id,user.id);
+    const today = new Intl.DateTimeFormat('sv-SE',{timeZone:org.zone}).format(new Date());
+    const categories = store.categories();
+    const status = old?.status ?? 'draft';
+    const render = (data:Fields,error='') => res.status(error ? 422 : 200).render('entry',{
+      data,error,id,status,today,categories,revision:old?.revision ?? 0,
+    });
+    if (req.method === 'GET') {
+      if (!old && req.query.new !== '1') return res.sendStatus(404);
+      return render(old ? JSON.parse(String(old.details)) : fields.parse({date:today}));
+    }
+    if (req.method !== 'POST') return res.sendStatus(405);
+    const {action} = req.body;
+    const parsed = fields.safeParse(req.body);
+    if (!parsed.success || !['draft','auto','submit','withdraw'].includes(action)) return res.sendStatus(400);
+    const data = parsed.data;
+    const revision = Number(req.body.revision);
+    if ((old?.revision ?? 0) !== revision) return res.status(409).send('Entry changed. Check My hours before retrying.');
+    if (action === 'submit') {
+      if (!data.activity || !data.description) return render(data,'Enter an activity and description.');
+      if (!z.iso.date().safeParse(data.date) || data.date > today) return render(data,'Choose today or an earlier service date.');
+      if (!duration(data)) return render(data,'Enter a positive duration up to 24 hours or choose a later end time. Split overnight shifts at midnight.');
+      if (data.category && !categories.includes(data.category)) return render(data,'Choose a listed category.');
+    }
+    const next = action === 'submit' ? 'pending' : action === 'withdraw' ? 'withdrawn' : 'draft';
+    if (!store.save(user,id,revision,next,data)) return res.sendStatus(409);
+    if (action === 'auto') return res.json({revision:revision+1});
+    session.notice = next === 'draft' ? 'Private draft saved.' : next === 'pending'
+      ? 'Submitted for review. Your approved total will update after approval.' : 'Submission withdrawn.';
+    res.redirect(303,'/hours');
+  });
+}

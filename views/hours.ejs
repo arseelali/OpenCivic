@@ -1,6 +1,7 @@
 <%- include('head', {title:'My hours'}) %>
 <%- include('workspace') %>
 <h1>My hours</h1>
+<% if(notice) { %><p role="status"><%= notice %></p><% } %>
 <p><%= user.name %> · All time</p>
 <%- include('ledger') %>
 </main>

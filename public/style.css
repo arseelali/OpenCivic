@@ -105,6 +105,17 @@ body:has(.rail) { padding-left: 15rem; }
 .summary { display:flex; align-items:center; gap:1.25rem; flex-wrap:wrap; padding:1.6rem 0; margin:1.6rem 0; border-block:1px solid var(--line); font-variant-numeric:tabular-nums; }
 .summary strong { display:block; font-size:1.65rem; }
 .summary a { margin-left:auto; }
+.primary { background:var(--accent); color:var(--button); padding:.75rem 1.35rem; border-radius:8px; text-decoration:none; }
+.entry { display:grid; gap:1.2rem; margin:2rem 0; max-width:38rem; grid-template-columns:minmax(0,1fr); }
+.entry fieldset { padding:0; border:0; margin:0; min-width:0; }
+.entry legend { font-weight:650; padding:0; }
+.entry fieldset>label { display:inline-flex; align-items:center; padding:.5rem .7rem .5rem 0; font-weight:400; }
+.entry input[type=radio] { width:1.2rem; min-height:1.2rem; margin:0 .4rem 0 0; accent-color:var(--accent); }
+.entry textarea { width:100%; font:inherit; font-weight:400; padding:.7rem; display:block; border-radius:8px; margin-top:.4rem; border:1px solid var(--line); }
+.pair { display:flex; gap:1rem; flex-wrap:wrap; }
+.pair>* { flex:1 1 10rem; min-width:0; }
+.entry fieldset .pair>* { flex-basis:7rem; }
+.entry fieldset:has([value=duration]:checked) .clock,.entry fieldset:has([value=clock]:checked) .duration { display:none; }
 .home .ledger { font-variant-numeric:tabular-nums; }
 @media(max-width: 60rem) {
   body:has(.rail) { padding:0 0 5rem; }

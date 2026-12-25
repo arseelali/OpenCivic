@@ -12,6 +12,13 @@
     </select></label>
     <button>Save settings</button>
   </form>
+  <h2>Activity categories</h2>
+  <p><%= categories.join(' · ') || 'No categories yet.' %></p>
+  <form class="add" action="/categories" method="post">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <label>New category<input name="category" maxlength="70" required></label>
+    <button>Add category</button>
+  </form>
   <h2>Password recovery</h2>
   <p><%= mailEnabled ? 'SMTP configured. Verify delivery before inviting members.' : 'Email recovery is off. Configure SMTP on the server to enable it.' %></p>
   <details class="transfer">

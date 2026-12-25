@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { hoursStore } from './hours.ts';
 
 export interface Organization { name: string; chapter: string; zone: string }
 export interface Account { name: string; email: string; passwordHash: string }
@@ -37,7 +38,11 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 3) return;
+    if (version === 4) return;
+    if (version === 3) {
+      migrateHours();
+      return;
+    }
     if (version !== 0 && version !== 1 && version !== 2) throw new Error('Unsupported database version');
     if (version === 0) db.exec(`
       CREATE TABLE organization (
@@ -83,7 +88,18 @@ export function openStore(directory: string) {
       CREATE INDEX member_hours ON hours(member,updated DESC);
       PRAGMA user_version = 3;
     `);
+    migrateHours();
   });
+  function migrateHours() {
+    db.exec(`
+      CREATE TABLE categories (name TEXT PRIMARY KEY COLLATE NOCASE) STRICT;
+      CREATE TABLE hour_history (
+        entry TEXT REFERENCES hours(id), revision INTEGER, actor INTEGER,
+        status TEXT, details TEXT, updated INTEGER, PRIMARY KEY(entry,revision)
+      ) STRICT;
+      PRAGMA user_version = 4;
+    `);
+  }
 
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
@@ -117,6 +133,7 @@ export function openStore(directory: string) {
   }
   return {
     organization,
+    hours: hoursStore(db, transaction),
     personalHours(member: number) {
       const totals = db.prepare(`SELECT
         coalesce(sum(minutes) FILTER(WHERE status='approved'),0) approved,

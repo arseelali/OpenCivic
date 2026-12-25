@@ -1,10 +1,16 @@
 # OpenCivic
 
 OpenCivic is a self-hosted project for managing members, events, and volunteer
-hours across an organization's chapters. The v0.1 development build supports
+hours across an organization's chapters. The v0.2 development build supports
 first-run setup, accounts, chapter invites, officer roles, organization
 settings and password recovery. Use synthetic records on a local machine.
-Volunteer hour tracking is scheduled for v0.2.
+
+Choose **My hours → Log hours** to record a duration or start and end times.
+Use separate dates for overnight work. Wait for the private draft confirmation
+before leaving or choose **Save draft**. Select an activity in My hours to
+resume a draft or edit or withdraw a pending entry. The operator can add
+categories in Settings. Submissions remain pending until the upcoming
+review milestone. Evidence uploads are also upcoming.
 
 Read the [development blueprint](.diary/0018-development-blueprint.md)
 for proposed milestones and the [project diary](.diary/INDEX.md) for the
@@ -89,9 +95,9 @@ Run only one installation on port 3000 at a time.
 ### Native database recovery drill
 
 Before upgrading, save a snapshot with the currently installed version.
-Startup migrates schema 1 to 2 automatically. For rollback, restore the
+Startup migrates earlier database schemas to version 4 automatically. For rollback, restore the
 pre-upgrade snapshot with the previous build in a fresh data directory.
-Schema 2 snapshots exclude outstanding recovery codes.
+Snapshots from schema 2 onward exclude outstanding recovery codes.
 
 After setup, save a snapshot into a new file. In PowerShell, restore it
 to an unused directory, start a second local instance and verify login

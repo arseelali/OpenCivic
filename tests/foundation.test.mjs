@@ -152,10 +152,27 @@ test('personal ledger separates approved minutes, pending time and other account
   assert.doesNotMatch(await other('/hours'),/Sorting|Packing|1 h 17 min/);
 });
 
+test('draft to pending, edit and withdrawal use optimistic revisions', async t => {
+  const {admin} = await install(t);
+  await admin('/categories',{category:'Outreach'});
+  const route = '/hours/12345678-1234-4123-9123-123456789abc';
+  const entry = { activity:'School outreach', category:'Outreach', date:'2025-01-01',
+    hours:'1', minutes:'17', description:'Prepared flyers' };
+  await admin(route,{...entry,revision:0,action:'draft'});
+  assert.match(await admin(route),/Prepared flyers/);
+  await admin(route,{...entry,revision:1,action:'submit'});
+  await admin(route,{...entry,revision:1,action:'submit'},409);
+  assert.match(await admin('/hours'),/1 h 17 min/);
+  await admin(route,{...entry,revision:2,action:'submit',minutes:'20'});
+  assert.match(await admin('/hours'),/1 h 20 min/);
+  await admin(route,{revision:3,action:'withdraw'});
+  assert.match(await admin('/hours'),/Pending<strong>0 h 0 min/);
+});
+
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec('DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');
