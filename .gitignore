@@ -1,0 +1,29 @@
+# ==========================================
+# AI Coding Agents (Local State & Caches)
+# ==========================================
+
+# Claude Code (keeps shared .claude/settings.json & commands, ignores local overrides)
+.claude/settings.local.json
+CLAUDE.local.md
+*.claude-output.md
+
+# Cursor (keeps .cursor/rules/, ignores local workspace state & chat)
+.cursor/*
+!.cursor/rules/
+.cursor-chat-history/
+
+# Aider (chat logs, input history, and repo map caches)
+.aider*
+!.aider.conf.yml
+!.aiderignore
+
+# OpenAI Codex & Generic Agent Workspaces
+.codex/
+.agents/
+
+# Other Agents & Extensions (Windsurf, Continue, Cline, OpenClaw)
+.windsurf/
+.continue/
+.cline/
+.openclaw/
+.hermes/
