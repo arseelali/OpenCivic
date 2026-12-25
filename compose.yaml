@@ -1,0 +1,15 @@
+services:
+  opencivic:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - opencivic-data:/app/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  opencivic-data:

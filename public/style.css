@@ -1,0 +1,102 @@
+:root {
+  color-scheme: light;
+  --ink: #123b38;
+  --text: #415f5b;
+  --paper: #fff;
+  --line: #78938f;
+  --accent: #005f59;
+  --button: white;
+  --danger: #a12520;
+  font: 100%/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ink: #dcf1e9;
+    --text: #b4ccc6;
+    --paper: #112d2b;
+    --accent: #8cdfc2;
+    --button: #123b38;
+    --danger: #ffafa5;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; overflow-wrap: anywhere; }
+h1,h2,p { margin: 0; }
+h1,h2 { line-height: 1.13; letter-spacing: -.035em; }
+h1 { font-size: clamp(1.8rem, 3vw, 2.4rem); margin-bottom: .4rem; }
+h2 { font-size: 1.6rem; }
+p, small, footer { color: var(--text); }
+small { font-size: .92rem; font-weight: 400; display: block; }
+a, summary { color: var(--accent); text-underline-offset: .22em; font-weight: 600; }
+summary,button { cursor: pointer; }
+label, button { font-weight: 600; }
+input, select, button {
+  width: 100%; min-height: 3rem; border-radius: 8px;
+  padding: .65rem .85rem; font: inherit; color: inherit;
+}
+input, select {
+  display: block; margin-top: .38rem; background: var(--paper);
+  border: 1px solid var(--line); font-weight: 400;
+}
+button {
+  border: 0; color: var(--button); background: var(--accent);
+  font-weight: 650; padding-inline: 1.35rem;
+}
+button span { margin-left: .45rem; }
+button:hover { filter: brightness(1.1); }
+button:active { filter: brightness(.9); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.error { color: var(--danger); font-weight: 600; }
+.access { display: grid; grid-template-columns: 39% 1fr; min-height: 100svh; }
+.scene {
+  background: #005f59 url(neighborhood.svg) center bottom / 100% auto no-repeat;
+  color: white; padding: clamp(2rem, 5vw, 6rem); padding-bottom: 25vw;
+}
+.brand { display: flex; align-items: center; gap: .5rem; font-weight: 730; font-size: 1.55rem; letter-spacing: -.05em; }
+.scene .tick { stroke: #ffcf62; }
+.context { margin-top: 10vh; }
+.context p { color: #dcf1e9; margin-bottom: 1.3rem; }
+ol { list-style: none; padding: 0; display: grid; gap: 1.2rem; }
+ol li { display: flex; align-items: center; gap: .85rem; font-size: 1.15rem; counter-increment: step; }
+ol li::before {
+  content: counter(step); display: grid; place-content: center; font-size: .95rem;
+  border: 1px solid #a9dfcf; border-radius: 50%; width: 2rem; height: 2rem; flex: none;
+}
+[aria-current] { font-weight: 700; }
+[aria-current]::before { background: #ffcf62; color: #123b38; border-color: transparent; }
+.work { min-width: 0; padding: 3.5rem 6vw; display: grid; place-items: center; }
+.stack { display: grid; gap: 1.2rem; width: min(100%, 28rem); min-width: 0; grid-template-columns: minmax(0,1fr); }
+.stack button { margin-top: .35rem; }
+.stack a, footer { text-align: center; }
+footer { font-size: .85rem; padding: 1rem; }
+.access + footer { margin: -3.25rem 0 0 39%; }
+.home { width: min(90%, 52rem); margin: auto; min-height: calc(100svh - 4rem); }
+.home header, .add, .home li { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; justify-content: space-between; }
+.home header { padding: 1rem 0; border-bottom: 1px solid var(--line); margin-bottom: 3rem; }
+.plain { color: var(--accent); background: none; padding: .25rem; }
+.home h2 { margin: 3rem 0 .6rem; }
+.home ul { padding: 0; margin: 1.5rem 0; }
+.home li { padding: 1rem 0; border-block-start: 1px solid var(--line); }
+.home li strong { flex: 1 0 10rem; }
+code { user-select: all; font-size: 1rem; }
+summary { padding: .7rem 0; }
+details[open] { width: 100%; }
+details button { margin-top: .75rem; width: auto; }
+.add { align-items: end; }
+.add label { flex: 1 1 15rem; }
+.add button { width: auto; }
+@media(max-width: 48rem) {
+  .access { display: block; min-height: calc(100svh - 4rem); }
+  .scene { padding: 1.3rem 6vw; background-image: none; }
+  .context { margin-top: 1rem; }
+  .context p, ol li:not([aria-current]) { display: none; }
+  ol { margin: 0; }
+  ol li { counter-increment: none; font-size: 1rem; }
+  ol li::before { content: "1/2"; font-size: .8rem; }
+  ol li + li::before { content: "2/2"; }
+  .work { padding: 2rem 6vw; }
+  .access + footer { margin: 0; }
+}

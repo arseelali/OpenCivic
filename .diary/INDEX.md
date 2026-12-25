@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**Plan approved** — [Development blueprint][18] · [Approval and checkpoint][19]
+**v0.1 in development** — [Blueprint][18] · [Approval][19] · [Latest handoff][20]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| First working build, setup, sign-in, chapters, recovery and tests | [0020 implementation and local verification][20] |
 | Development authorization and Git checkpoints | [0019 plan approval][19] |
 | Project goals, repository and diary | [0001 brief][1], [0003 original handoff][3], [0007 broader vision][7], [0010 index requirement][10], [0017 organization-neutral defaults][17] |
 | Roadmap and release scope | [0002 original stages][2], [0004 school pilot][4], [0008 release plan][8], [0009 revisions][9], [0010 installation and imports][10], [0018 consolidated milestones][18] |
@@ -63,3 +64,4 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [17]: 0017-organization-neutral-defaults.md
 [18]: 0018-development-blueprint.md
 [19]: 0019-plan-approval.md
+[20]: 0020-first-development-build.md

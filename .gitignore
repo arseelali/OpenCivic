@@ -27,3 +27,15 @@ CLAUDE.local.md
 .cline/
 .openclaw/
 .hermes/
+
+# Build products, local state and secrets
+node_modules/
+dist/
+data/
+*.sqlite*
+.env
+.env.*
+*.log
+test-results/
+playwright-report/
+backups/

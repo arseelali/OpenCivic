@@ -1,0 +1,72 @@
+<%
+const initial = page === 'setup' || page === 'operator';
+const titles = { setup: 'Set up your organization', operator: 'Create your account', login: 'Sign in', join: 'Join a chapter' };
+const action = page === 'operator' ? '/setup/operator' : '/' + page;
+%>
+<%- include('head', {title: titles[page]}) %>
+<main class="access">
+  <aside class="scene">
+    <%- include('brand') %>
+    <div class="context">
+      <% if(initial) { %>
+        <p>Installation</p>
+        <ol>
+          <li <%- page === 'setup' ? 'aria-current="step"' : '' %>>Organization</li>
+          <li <%- page === 'operator' ? 'aria-current="step"' : '' %>>Server operator</li>
+        </ol>
+      <% } else { %>
+        <p>Volunteer portal</p>
+        <h2><%= org.name %></h2>
+      <% } %>
+    </div>
+  </aside>
+  <section class="work">
+    <form action="<%= action %>" method="post" class="stack">
+      <input type="hidden" name="csrf" value="<%= csrf %>">
+      <h1><%= titles[page] %></h1>
+      <% if(page === 'operator') { %>
+        <p>As the only server operator for <strong><%= session.setup.name %></strong>, you’ll manage chapters and server settings.</p>
+      <% } %>
+      <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
+      <% if(page === 'setup') { %>
+        <label>Setup key
+          <small id="key-help">Find setup-key.txt in the server’s data directory.</small>
+          <input name="key" type="password" autocomplete="off" required aria-describedby="key-help">
+        </label>
+        <label>Organization name
+          <input name="organization" value="<%= values.organization %>" autocomplete="organization" maxlength="100" required>
+        </label>
+        <label>First chapter
+          <small id="chapter-help">For a single team, use your team name.</small>
+          <input name="chapter" value="<%= values.chapter %>" maxlength="100" required aria-describedby="chapter-help">
+        </label>
+        <label>Time zone
+          <select name="zone" required>
+            <% for(const zone of zones) { %><option value="<%= zone %>" <%= zone === values.zone ? 'selected' : '' %>><%= zone.replaceAll('_',' ') %></option><% } %>
+          </select>
+        </label>
+        <button>Continue <span aria-hidden="true">→</span></button>
+      <% } else { %>
+        <% if(page === 'join') { %>
+          <label>Chapter join code<input name="code" autocomplete="off" required></label>
+        <% } %>
+        <% if(page !== 'login') { %>
+          <label>Full name<input name="name" value="<%= values.name %>" autocomplete="name" maxlength="100" required></label>
+        <% } %>
+        <label>Personal email
+          <% if(page !== 'login') { %><small>Use an address you’ll keep. Avoid school-issued email.</small><% } %>
+          <input type="email" name="email" value="<%= values.email %>" autocomplete="username" maxlength="254" required>
+        </label>
+        <label>Password
+          <% if(page !== 'login') { %><small>Use at least 12 characters.</small><% } %>
+          <input type="password" name="password" autocomplete="<%= page === 'login' ? 'current-password' : 'new-password' %>" minlength="12" maxlength="256" required>
+        </label>
+        <button><%= page === 'operator' ? 'Finish setup' : titles[page] %></button>
+        <% if(initial) { %><a href="/setup">Back to organization</a>
+        <% } else if(page === 'login') { %><a href="/join">Join with a chapter code</a>
+        <% } else { %><a href="/login">Sign in instead</a><% } %>
+      <% } %>
+    </form>
+  </section>
+</main>
+<%- include('foot') %>
