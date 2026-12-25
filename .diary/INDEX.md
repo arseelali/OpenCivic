@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.2 development** — [Blueprint][18] · [Latest handoff][36]
+**v0.3 development** — [Blueprint][18] · [Latest handoff][38]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,9 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.3 approval, profile privacy, status, transfers, removal and imports | [0038 owner decisions][38] |
+| v0.3 member management, photos, status, transfers, custom fields, imports and removal | [0037 proposed checkpoints and open policies][37] |
+| Feature completion, accessibility and final UI/UX review before the release candidate | [0037 sequencing][37] |
 | v0.2 workspace redesign, interaction and browser verification | [0036 updated portal][36] |
 | Draft and pending deletion, evidence, review notes, audit history and exports | [0036 removal and privacy rules][36] |
 | v0.2.7 | [0035 Organization hour policies, warnings and end-to-end verification][35] |
@@ -33,9 +36,9 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 | Development authorization and Git checkpoints | [0019 plan approval][19], [0021 first build checkpoint][21] |
 | Password rules, confirmation and visibility controls | [0020 accounts][20], [0021 registration and sign-in][21], [0024 current policy and notifications][24] |
 | Project goals, repository and diary | [0001 brief][1], [0003 original handoff][3], [0007 broader vision][7], [0010 index requirement][10], [0017 organization-neutral defaults][17] |
-| Roadmap and release scope | [0002 original stages][2], [0004 school pilot][4], [0008 release plan][8], [0009 revisions][9], [0010 installation and imports][10], [0018 consolidated milestones][18] |
+| Roadmap and release scope | [0002 original stages][2], [0004 school pilot][4], [0008 release plan][8], [0009 revisions][9], [0010 installation and imports][10], [0018 consolidated milestones][18], [0037 feature sequence][37] |
 | Roles, chapters and access issues | [0004 operator][4], [0005 officer scope][5], [0006 hierarchy and codes][6], [0007 promotion and removal][7], [0009 transfers and member view][9], [0036 role and invite dialogs][36] |
-| Registration, accounts and privacy | [0006 profile access][6], [0009 personal email and alumni][9], [0010 login and recovery][10] |
+| Registration, accounts and privacy | [0006 profile access][6], [0009 personal email and alumni][9], [0010 login and recovery][10], [0037 profile and access proposals][37] |
 | Hours, evidence and approval rules | [0004 correction example][4], [0005 uploads and self-approval][5], [0006 file types][6], [0009 attendance credit][9] |
 | Events, announcements and notifications | [0007 RSVPs, calendar and email][7], [0009 recurring events, QR and announcements][9], [0017 QR modes and logging hours][17] |
 | Reports, goals and rankings | [0005 optional goals][5], [0007 ranking types][7], [0009 exports, opt-in and retention][9] |
@@ -48,6 +51,9 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 | Framework and architecture | [0006 storage options][6], [0010 Express and Django comparison][10] |
 
 ## Decisions easy to miss
+
+- [0037][37] moves the final design pass to the gap between v0.8 and
+  v0.9. Continue feature work using the current interface as a baseline.
 
 - [0036][36] replaces the visual defaults from [0016][16] and [0017][17].
   Deletion is distinct from withdrawal. Private notes have author controls.
@@ -64,7 +70,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
   credit configurable and moves announcements into v0.
 - [0007][7] defers R2 and D1. [0010][10] confirms SQLite as the default.
 - [0009][9] requires individual leaderboard opt-in and retaining historical
-  totals. Personal data retention after removal remains open.
+  totals. [0038][38] sets a recovery window followed by erasure.
 
 [1]: 0001-project-brief.md
 [2]: 0002-development-plan.md
@@ -102,3 +108,5 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [34]: 0034-notices-and-csv.md
 [35]: 0035-hour-policy.md
 [36]: 0036-workspace-redesign.md
+[37]: 0037-feature-sequence-and-membership.md
+[38]: 0038-membership-approval.md
