@@ -17,12 +17,12 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     JOIN profiles p ON p.account=a.id WHERE a.id=?`).get(id);
   function access(user:User,id:number) {
     const person=profile(id);
-    if(!person || !user || (user.id!==id && (user.role==='member' ||
+    if(!person || person.status==='removed' || !user || (user.id!==id && (user.role==='member' ||
       (user.role==='chapter_officer' && user.chapter_id!==person.chapter_id)))) return;
     const own=user.id===id;
     const editable=own || user.role==='operator' || person.role==='member' ||
       (user.role==='org_officer' && person.role==='chapter_officer');
-    return {person,own,editable:editable && user.status==='active'};
+    return {person,own,editable:editable && user.status==='active' && person.status!=='removing'};
   }
   const guard:RequestHandler=(req,res,next)=>{
     const result=access(res.locals.user,Number(req.params.id));
@@ -37,7 +37,8 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     const destinations=eligible && (manager || person.id===user.id)
       ? db.prepare('SELECT id,name FROM chapters WHERE id!=? ORDER BY name').all(person.chapter_id):[];
     const request=db.prepare('SELECT r.*,c.name FROM requests r JOIN chapters c ON c.id=r.destination WHERE account=?').get(person.id);
-    res.render('profile',{manager,destinations,request,notice:res.locals.session.notice});
+    const removal=db.prepare('SELECT deadline FROM removals WHERE account=?').get(person.id);
+    res.render('profile',{manager,destinations,request,removal,notice:res.locals.session.notice});
     delete res.locals.session.notice;
   });
   app.get('/profiles/:id/photo',guard,(_req,res)=>{
@@ -123,6 +124,29 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     session.notice=action==='request'?'Transfer requested.':action==='cancel'?'Transfer cancelled.':'Transfer complete.';
     res.redirect(303,'/profiles/'+person.id);
   });
+  app.post('/profiles/:id/removal',guard,(req,res)=>{
+    const {user,person,session}=res.locals;
+    if(user.role==='member'||person.role!=='member'||req.body.confirm!=='yes') return res.sendStatus(403);
+    const id=person.id;
+    const ok=transaction(()=>{
+      if(req.body.action==='restore'){
+        const saved=db.prepare('SELECT previous FROM removals WHERE account=? AND deadline>?').get(id,Date.now());
+        if(!saved) return false;
+        db.prepare('UPDATE profiles SET status=? WHERE account=?').run(saved.previous,id);
+        db.prepare('DELETE FROM removals WHERE account=?').run(id);
+      }else if(req.body.action==='remove' && person.status!=='removing'){
+        db.prepare('INSERT INTO removals VALUES(?,?,?)').run(id,person.status,Date.now()+Number(settings().recovery_days)*86400000);
+        db.prepare("UPDATE profiles SET status='removing' WHERE account=?").run(id);
+        db.prepare('DELETE FROM requests WHERE account=?').run(id);
+      }else return false;
+      invalidate(id);
+      log(user,id,req.body.action+'_member');
+      return true;
+    });
+    if(!ok) return res.sendStatus(409);
+    session.notice=req.body.action==='restore'?'Membership restored.':'Removal scheduled. Sign-in blocked.';
+    res.redirect(303,'/profiles/'+id);
+  });
   app.post('/membership/status',(req,res)=>{
     const {user,session}=res.locals;
     if(!user || user.role==='member') return res.sendStatus(403);
@@ -150,9 +174,10 @@ export function mountMembership(app:Express,store:Store,rules:{pattern:RegExp}[]
     const {user,session}=res.locals;
     if(user?.role!=='operator') return res.sendStatus(403);
     const prefix=z.string().trim().regex(/^[A-Za-z0-9]{1,12}$/).safeParse(req.body.prefix);
-    if(!prefix.success) return res.sendStatus(422);
+    const days=Number(req.body.days??settings().recovery_days);
+    if(!prefix.success || !Number.isInteger(days)|| days<1 || days>365) return res.sendStatus(422);
     transaction(()=>{
-      db.prepare('UPDATE member_settings SET prefix=?,photos=?').run(prefix.data,Number(req.body.photos==='on'));
+      db.prepare('UPDATE member_settings SET prefix=?,photos=?,recovery_days=?').run(prefix.data,Number(req.body.photos==='on'),days);
       log(user,user.id,'member_settings');
     });
     session.notice='Member settings saved.';

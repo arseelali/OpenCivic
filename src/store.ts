@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { hoursStore } from './hours.ts';
+import { expireRemovals } from './removals.ts';
 
 export interface Organization { name: string; chapter: string; zone: string }
 export interface Account { name: string; email: string; passwordHash: string }
@@ -39,7 +40,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 12 || version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
+    if (version === 13 || version === 12 || version === 11 || version === 10 || version === 9 || version === 8 || version === 7 || version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -172,6 +173,14 @@ export function openStore(directory: string) {
       PRAGMA user_version=12;
     `);
   });
+  transaction(()=>{
+    if(db.prepare('PRAGMA user_version').get()!.user_version===12) db.exec(`
+      ALTER TABLE member_settings ADD COLUMN recovery_days INTEGER DEFAULT 30;
+      CREATE TABLE removals(account INTEGER PRIMARY KEY,previous TEXT,deadline INTEGER) STRICT;
+      CREATE TABLE anonymous_hours(chapter INTEGER,day TEXT,minutes INTEGER,PRIMARY KEY(chapter,day)) STRICT;
+      PRAGMA user_version=13;
+    `);
+  });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
   if (!organization()) {
@@ -202,6 +211,10 @@ export function openStore(directory: string) {
     db.prepare('DELETE FROM resets WHERE account=?').run(id);
     db.prepare('UPDATE accounts SET revision=revision+1 WHERE id=?').run(id);
   }
+  const purge=()=>expireRemovals(db,transaction);
+  purge();
+  const timer=setInterval(purge,60000);
+  timer.unref();
   return {
     organization,
     db,transaction,invalidate,
@@ -215,7 +228,7 @@ export function openStore(directory: string) {
         FROM hours WHERE member=? AND status!='deleted' ORDER BY updated DESC`).all(member);
       return { totals, entries };
     },
-    close: () => db.close(),
+    close: () => { clearInterval(timer); db.close(); },
     validKey: (key: string) => !organization() && key.length === 32 && readFileSync(keyPath, 'utf8') === key,
     setup(org: Organization, account: Account) {
       const id = transaction(() => {
@@ -251,7 +264,7 @@ export function openStore(directory: string) {
       return db.prepare(`SELECT a.id,a.name,a.role,a.email,c.name AS chapter,p.status,
         EXISTS(SELECT 1 FROM requests WHERE account=a.id) AS requested
         FROM profiles p JOIN accounts a ON p.account=a.id JOIN chapters c ON c.id=a.chapter_id
-        WHERE ? IS NULL OR a.chapter_id=? ORDER BY c.name,a.name`).all(scope, scope);
+        WHERE p.status!='removed' AND (? IS NULL OR a.chapter_id=?) ORDER BY c.name,a.name`).all(scope, scope);
     },
     settings(actor: User, name: string, zone: string) {
       transaction(() => {

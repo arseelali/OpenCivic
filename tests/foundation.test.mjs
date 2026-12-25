@@ -154,6 +154,34 @@ test('operator import preview, validation and retry',async t=>{
   for(let i=0;i<2;i++)await admin('/imports',{token:await upload('hours',csv)},200);
   assert.equal((await admin('/review.csv')).match(/"Prep","approved","60","60"/g).length,1);
 });
+test('scheduled removal restores then erases with scoped historical totals',async t=>{
+  const {admin,member,path,site}=await submission(t);
+  await admin(path,{action:'approve',revision:1});
+  const url='/profiles/2/removal';
+  const remove={action:'remove',confirm:'yes'};
+  await member(url,remove,403);
+  await admin(url,remove);
+  assert.match(await admin('/profiles/2'),/Restore membership/);
+  await member('/hours',null,302);
+  await admin('/membership/status',{ids:2,status:'active',confirm:'yes'},403);
+  await admin(url,{...remove,action:'restore'});
+  await member('/login');
+  await member('/login',{...account,email:'volunteer@example.org'});
+  await member('/hours');
+  await admin(url,remove);
+  const db=new DatabaseSync(join(site.directory,'opencivic.sqlite'));
+  db.exec('UPDATE removals SET deadline=0');
+  db.close();
+  await site.restart();
+  await admin('/login');
+  await admin('/login',account);
+  assert.doesNotMatch(await admin('/members'),/volunteer@example.org/);
+  await admin('/profiles/2',null,404);
+  await admin(path,null,404);
+  const csv=await admin('/review.csv');
+  assert.match(csv,/"Former members","Central","2025-01-01","Historical total","approved","45","45"/);
+  assert.doesNotMatch(csv,/Cleanup/);
+});
 test('officer boundaries, settings and atomic handover', async t => {
   const { site, admin } = await install(t);
   await admin('/chapters', { chapter: 'West' });
@@ -449,7 +477,7 @@ test('chapter boundaries protect evidence, review and CSV, including direct requ
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TABLE fields; DROP TABLE answers; DROP TABLE imported; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec(' DROP TABLE moves; DROP TABLE requests; DROP TABLE fields; DROP TABLE answers; DROP TABLE imported; DROP TABLE removals; DROP TABLE anonymous_hours; DROP TRIGGER make_profile; DROP TABLE profiles; DROP TABLE member_settings; DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

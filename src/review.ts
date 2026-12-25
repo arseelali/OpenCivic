@@ -51,6 +51,9 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
       const lines=[['Member','Chapter','Date','Activity','Status','Minutes','Approved minutes']];
       for(const row of rows) lines.push([row.member_name,row.chapter_name,row.service_date,row.activity,
         row.status,row.minutes,row.status==='approved'?row.minutes:0].map(String));
+      if(scope) for(const row of db.prepare(`SELECT c.name,t.day,t.minutes FROM anonymous_hours t
+        JOIN chapters c ON c.id=t.chapter WHERE ?!='chapter_officer' OR chapter=?`).all(user.role,user.chapter_id))
+        lines.push(['Former members',String(row.name),String(row.day),'Historical total','approved',String(row.minutes),String(row.minutes)]);
       return lines.map(line=>line.map(value=>{
         const safe=/^[\s]*[=+@-]/.test(value) ? "'"+value : value;
         return '"'+safe.replaceAll('"','""')+'"';
