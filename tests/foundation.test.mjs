@@ -170,10 +170,36 @@ test('draft to pending, edit and withdrawal use optimistic revisions', async t =
   assert.match(await admin('/hours'),/Pending<strong>0 h 0 min/);
 });
 
+async function submission(t) {
+  const {site,admin}=await install(t);
+  const member=client(site);
+  const code=(await admin('/')).match(/<code>([^<]+)/)[1];
+  await member('/join');
+  await member('/join',{...account,email:'volunteer@example.org',code});
+  await member('/');
+  const id=crypto.randomUUID();
+  await member('/hours/'+id,{activity:'Cleanup',description:'Park',date:'2025-01-01',minutes:45,action:'submit',revision:0});
+  return {site,admin,member,path:'/records/'+id};
+}
+test('scoped individual review, transparent adjustments and private notes', async t=>{
+  const {admin,member,path}=await submission(t);
+  assert.match(await admin('/review'),/Cleanup/);
+  await member(path,{revision:1,action:'approve'},403);
+  await admin(path,{revision:1,action:'note',reason:'Internal only'});
+  await admin(path,{revision:1,action:'adjust',minutes:30},422);
+  await admin(path,{revision:1,action:'adjust',minutes:30,reason:'Left early'});
+  await admin(path,{revision:1,action:'approve'},409);
+  await admin(path,{revision:2,action:'approve'});
+  assert.match(await admin(path),/Internal only/);
+  const record=await member(path);
+  assert.doesNotMatch(record,/Internal only/);
+  assert.match(record,/45 → 30 min/);
+  assert.match(await member('/hours'),/0 h 30 min/);
+});
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec('DROP TABLE decisions; DROP TABLE private_notes; DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');

@@ -9,7 +9,7 @@
   <h2><%= full ? 'History' : 'Recent activity' %></h2>
   <ul class="ledger">
     <% for(const row of full ? ledger.entries : ledger.entries.slice(0,3)) { %>
-      <li><strong><% if(['draft','pending'].includes(row.status)) { %><a href="/hours/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a><% } else { %><%= row.activity %><% } %></strong>
+      <li><strong><a href="/<%= row.status==='draft'?'hours':'records' %>/<%= row.id %>"><%= row.activity || 'Untitled draft' %></a></strong>
         <span><%= row.service_date %></span><span><%= row.minutes == null ? '—' : duration(row.minutes) %></span>
         <span><%= row.status %></span></li>
     <% } %>

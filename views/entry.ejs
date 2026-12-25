@@ -40,7 +40,7 @@
   <div class="pair">
     <button name="action" value="submit"><%= status==='draft'?'Submit for review':'Save changes' %></button>
     <% if(status==='draft') { %><button class="plain" name="action" value="draft" formnovalidate>Save draft</button>
-    <% } else { %><button class="plain" name="action" value="withdraw" formnovalidate>Withdraw</button><% } %>
+    <% } else if(status==='pending') { %><button class="plain" name="action" value="withdraw" formnovalidate>Withdraw</button><% } %>
   </div>
 </form>
 <script defer src="/assets/drafts.js"></script>

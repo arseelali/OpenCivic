@@ -1,0 +1,12 @@
+<%- include('head',{title:'Review hours'}) %>
+<%- include('workspace') %>
+<h1>Review hours</h1>
+<p><%= user.role==='chapter_officer'?user.chapter:'All chapters' %> · <%= rows.length %> awaiting review</p>
+<% if(!rows.length) { %><p>No submissions need review.</p><% } %>
+<ul class="ledger">
+<% for(const row of rows) { %>
+<li><div class="person"><a href="/records/<%= row.id %>"><%= row.activity %></a>
+<small><%= row.member_name %> · <%= row.chapter_name %></small></div>
+<span><%= row.service_date %></span><strong><%= row.minutes %> min</strong></li>
+<% } %>
+</ul></main><%- include('foot') %>

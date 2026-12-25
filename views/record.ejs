@@ -1,0 +1,36 @@
+<%- include('head',{title:row.activity}) %>
+<%- include('workspace') %>
+<h1><%= row.activity %></h1>
+<p><%= row.member_name %> · <%= row.chapter_name %></p>
+<% if(notice) { %><p role="status"><%= notice %></p><% } %>
+<section class="summary"><strong><%= row.minutes %> min</strong><%= row.service_date %> · <%= row.status %></section>
+<p><%= data.description %></p>
+<p><%= [data.category,data.location,data.supervisor,data.start && data.end ? data.start+' – '+data.end:''].filter(Boolean).join(' · ') %></p>
+<%- include('files') %>
+<% if(row.member===user.id && ['pending','correction'].includes(row.status)) { %>
+<nav><a href="/hours/<%= row.id %>">Edit submission</a></nav>
+<% } %>
+<% const actions=[];
+if(officer && row.status==='pending' && (row.member!==user.id || policy.self_approve))
+ actions.push(['approve',row.member===user.id?'Approve my own hours':'Approve'],['adjust','Adjust minutes'],['correct','Request correction'],['reject','Reject']);
+if(privateAccess) actions.push(['note','Add private note']);
+for(const [action,label] of actions) { %>
+<details class="decision">
+<summary><%= label %></summary>
+<form class="entry" method="post">
+<input type="hidden" name="csrf" value="<%= csrf %>">
+<input type="hidden" name="revision" value="<%= row.revision %>">
+<% if(action==='adjust') { %><label>New duration in minutes<input type="number" name="minutes" min="1" max="1440" required></label><% } %>
+<% if(action!=='approve') { %><label><%= action==='note'?'Private note for reviewers':'Reason visible to member' %><textarea name="reason" maxlength="1500" required></textarea></label><% } %>
+<button name="action" value="<%= action %>"><%= label %> · <%= row.minutes %> min</button>
+</form></details>
+<% } %>
+<% if(privateAccess && notes.length) { %><h2>Private notes</h2>
+<% for(const note of notes) { %><p><%= note.name %> · <%= note.body %></p><% }} %>
+<h2>History</h2>
+<ul><% for(const event of history) { %>
+<li><div><strong><%= event.status %></strong> · <%= event.name %>
+<% if(event.action==='adjust') { %> · <%= event.before_minutes %> → <%= event.after_minutes %> min<% } %>
+<small><%= new Date(event.updated).toISOString() %></small><p><%= event.reason %></p></div></li>
+<% } %></ul>
+</main><%- include('foot') %>

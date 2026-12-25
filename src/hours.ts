@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { fileTypeFromBuffer } from 'file-type';
+import { reviews, mountReview } from './review.ts';
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { User } from './store.ts';
@@ -30,6 +31,7 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
   const find = (id:string, member:number) => db.prepare('SELECT * FROM hours WHERE id=? AND member=?').get(id,member);
   return {
     find,
+    review:reviews(db,transaction),
     policy: () => db.prepare('SELECT * FROM hour_policy').get() as Record<string,number>,
     files: (id:string) => db.prepare('SELECT id,filename FROM evidence WHERE entry=?').all(id),
     download(id:string, user:User) {
@@ -43,9 +45,9 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
     save(user:User, id:string, revision:number, status:string, data:Fields, uploads:Express.Multer.File[]) {
       return transaction(() => {
         const old = find(id,user.id);
-        if (old ? old.revision !== revision || !['draft','pending'].includes(String(old.status))
+        if (old ? old.revision !== revision || !['draft','pending','correction'].includes(String(old.status))
           : revision !== 0 || db.prepare('SELECT id FROM hours WHERE id=?').get(id)) return false;
-        if (old?.status === 'pending' && status === 'draft') return false;
+        if (old && old.status !== 'draft' && status === 'draft') return false;
         if (status === 'withdrawn' && old?.status !== 'pending') return false;
         const details = status === 'withdrawn' ? String(old!.details) : JSON.stringify(data);
         const saved = JSON.parse(details);
@@ -66,6 +68,11 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
 }
 
 export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
+  app.use('/records/:id',(req,res,next)=>{
+    res.locals.files = res.locals.user && store.review.get(req.params.id,res.locals.user) ? store.files(req.params.id) : [];
+    next();
+  });
+  mountReview(app,store.review);
   app.get('/evidence/:id',(req,res)=>{
     const file = res.locals.user && store.download(req.params.id,res.locals.user);
     if (!file) return res.sendStatus(404);

@@ -38,7 +38,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
-    if (version === 5) return;
+    if (version === 6 || version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -111,6 +111,14 @@ export function openStore(directory: string) {
         files INTEGER DEFAULT 5, mb INTEGER DEFAULT 10) STRICT;
       INSERT INTO hour_policy(id) VALUES (1);
       PRAGMA user_version=5;
+    `);
+  });
+  transaction(() => {
+    if (db.prepare('PRAGMA user_version').get()!.user_version === 5) db.exec(`
+      ALTER TABLE hour_policy ADD COLUMN self_approve INTEGER DEFAULT 1;
+      CREATE TABLE decisions(entry TEXT REFERENCES hours(id), revision INTEGER, action TEXT, reason TEXT, before_minutes INTEGER, after_minutes INTEGER, PRIMARY KEY(entry, revision)) STRICT;
+      CREATE TABLE private_notes(entry TEXT REFERENCES hours(id), actor INTEGER, body TEXT, updated INTEGER) STRICT;
+      PRAGMA user_version=6;
     `);
   });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
