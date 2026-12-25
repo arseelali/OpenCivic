@@ -5,6 +5,15 @@
   <p>Pending<strong><%= duration(ledger.totals.pending) %></strong></p>
   <a class="primary" href="/hours/new">Log hours</a>
 </section>
+<% if(full) { %><a href="/hours.csv" download>Export my submissions (CSV)</a><% } %>
+<% if(updates.length) { %>
+<h2>Review updates</h2>
+<ul><% for(const item of full ? updates : updates.slice(0,3)) { %>
+  <li><div class="person"><a href="/records/<%= item.entry %>"><%= JSON.parse(item.details).activity %></a>
+  <small><%= new Date(item.updated).toLocaleString('en',{timeZone:org.zone}) %> · <%= item.reason %></small></div>
+  <strong><%= item.status==='pending'?'Adjusted':item.status %></strong></li>
+<% } %></ul>
+<% } %>
 <% if(ledger.entries.length) { %>
   <h2><%= full ? 'History' : 'Recent activity' %></h2>
   <ul class="ledger">

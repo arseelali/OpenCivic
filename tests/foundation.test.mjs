@@ -210,6 +210,21 @@ test('appeals can repeat, revocation removes credit once', async t=>{
   await admin(path,{revision:6,action:'revoke',reason:'Duplicate'},409);
   assert.match(await member('/hours'),/Approved<strong>0 h 0 min/);
 });
+test('notices and CSV exclude internal notes and respect ownership', async t=>{
+  const {admin,member,path}=await submission(t);
+  await admin(path,{revision:1,action:'note',reason:'Officer note'});
+  await admin(path,{revision:1,action:'reject',reason:'Needs review'});
+  assert.match(await member('/'),/Needs review/);
+  await member(path,{revision:2,action:'appeal',reason:'Check again'});
+  await admin(path,{revision:3,action:'approve'});
+  assert.match(await member('/hours'),/Review updates/);
+  assert.doesNotMatch(await member('/hours'),/Officer note/);
+  assert.match(await member('/hours.csv'),/"approved","45","45"/);
+  assert.doesNotMatch(await admin('/hours.csv'),/Cleanup/);
+  await member('/review.csv',null,403);
+  assert.match(await admin('/review.csv'),/Cleanup/);
+  assert.doesNotMatch(await admin('/review.csv'),/Officer note/);
+});
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));

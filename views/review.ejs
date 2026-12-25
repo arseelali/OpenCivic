@@ -1,6 +1,7 @@
 <%- include('head',{title:'Review hours'}) %>
 <%- include('workspace') %>
 <h1>Review hours</h1>
+<a href="/review.csv" download>Export submissions in my scope (CSV)</a>
 <p><%= user.role==='chapter_officer'?user.chapter:'All chapters' %> · <%= rows.length %> awaiting review</p>
 <% if(!rows.length) { %><p>No submissions need review.</p><% } %>
 <ul class="ledger">

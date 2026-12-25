@@ -58,7 +58,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
       mailEnabled: Boolean(deliver), roster: [],
       roles: {operator:'Server operator',org_officer:'Organization officer',chapter_officer:'Chapter officer',member:'Member'},
       uploadFailed:res.locals.uploadFailed, policy:db.hours.policy(),
-      current: req.path, zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
+      current: req.path, zones, passwordRules, values: {}, error: '', chapters: [], notice: '',updates:[] };
     next();
   });
 
@@ -68,6 +68,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
     if (!org || !user) return res.redirect(org ? '/login' : '/setup');
     res.render(_req.path === '/' ? 'home' : 'hours', {
       ledger: db.personalHours(user.id),
+      updates: db.hours.review.notices(user),
       chapters: db.chapters(user),
       notice: session.notice,
     });

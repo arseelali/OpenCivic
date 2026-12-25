@@ -22,6 +22,25 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
   }
   return {
     get,
+    notices(user:User) {
+      return db.prepare(`SELECT h.entry,h.updated,h.status,h.details,d.reason FROM hour_history h
+        JOIN hours e ON e.id=h.entry JOIN decisions d ON d.entry=h.entry AND d.revision=h.revision
+        WHERE e.member=? AND d.action IN ('approve','reject','correct','revoke','adjust')
+        ORDER BY h.updated DESC, h.revision DESC`).all(user.id);
+    },
+    report(user:User, scope:boolean) {
+      const rows=db.prepare(base+(scope
+        ? " WHERE h.status!='draft' AND (?!='chapter_officer' OR h.chapter=?)"
+        : " WHERE h.member=? AND h.status!='draft'")+' ORDER BY h.service_date DESC')
+        .all(...(scope?[user.role,user.chapter_id]:[user.id]));
+      const lines=[['Member','Chapter','Date','Activity','Status','Minutes','Approved minutes']];
+      for(const row of rows) lines.push([row.member_name,row.chapter_name,row.service_date,row.activity,
+        row.status,row.minutes,row.status==='approved'?row.minutes:0].map(String));
+      return lines.map(line=>line.map(value=>{
+        const safe=/^[\s]*[=+@-]/.test(value) ? "'"+value : value;
+        return '"'+safe.replaceAll('"','""')+'"';
+      }).join(',')).join('\r\n');
+    },
     queue(user:User) {
       if(user.role==='member') return [];
       return db.prepare(base+` WHERE (h.status='pending' OR
@@ -86,6 +105,12 @@ export function reviews(db:DatabaseSync, transaction:<T>(op:()=>T)=>T) {
 }
 
 export function mountReview(app:Express, review:ReturnType<typeof reviews>) {
+  app.get(['/hours.csv','/review.csv'],(req,res)=>{
+    const {user}=res.locals;
+    const scope=req.path==='/review.csv';
+    if(!user || (scope && user.role==='member')) return res.sendStatus(403);
+    res.attachment(scope?'review.csv':'my-hours.csv').send(review.report(user,scope));
+  });
   app.get('/review',(_req,res)=>{
     const {user}=res.locals;
     if(!user || user.role==='member') return res.sendStatus(403);
