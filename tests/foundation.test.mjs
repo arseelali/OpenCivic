@@ -10,10 +10,11 @@ function client(site) {
   let cookie = '';
   let csrf;
   return async (path, fields, status = fields ? 303 : 200) => {
+    if (fields instanceof FormData) fields.set('csrf',csrf);
     const response = await fetch(site.url + path, {
       method: fields ? 'POST' : 'GET', redirect: 'manual',
       headers: { cookie },
-      body: fields ? new URLSearchParams({ csrf, ...fields }) : undefined,
+      body: fields instanceof FormData ? fields : fields ? new URLSearchParams({ csrf, ...fields }) : undefined,
     });
     const html = await response.text();
     const fresh = response.headers.get('set-cookie');
@@ -172,7 +173,7 @@ test('draft to pending, edit and withdrawal use optimistic revisions', async t =
 test('schema v1 upgrades without losing the operator', async t => {
   const { site, admin } = await install(t);
   const db = new DatabaseSync(join(site.directory,'opencivic.sqlite'));
-  db.exec('DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
+  db.exec('DROP TABLE evidence; DROP TABLE hour_policy; DROP TABLE hour_history; DROP TABLE categories; DROP TABLE hours; DROP TABLE resets; DROP INDEX account_chapter; ALTER TABLE audit DROP COLUMN target; ALTER TABLE accounts DROP COLUMN revision; PRAGMA user_version=1');
   db.close();
   await site.restart();
   await admin('/login');
@@ -251,6 +252,18 @@ test('a snapshot restores the operator and chapter to an empty data directory on
   await admin('/setup', { ...org, key: site.key });
   await admin('/setup/operator', account);
   const restoreDir = join(site.directory, 'recovered');
+  await admin('/');
+  const route = '/hours/'+crypto.randomUUID();
+  const form = new FormData();
+  form.set('revision','0');
+  form.set('action','draft');
+  form.set('proof',new Blob(['not a pdf']),'test.pdf');
+  await admin(route,form,422);
+  form.set('proof',new Blob(['%PDF-1.4 synthetic']),'test.pdf');
+  form.append('proof',new Blob(['%PDF-1.4 second']),'second.pdf');
+  await admin(route,form);
+  const file = (await admin(route)).match(/href="(\/evidence\/[^"]+)/)[1];
+  await client(site)(file,null,404);
   function snapshot(action, directory) {
     return spawnSync(process.execPath,
       ['scripts/snapshot.mjs', action, join(site.directory, 'copy.sqlite')],
@@ -265,4 +278,5 @@ test('a snapshot restores the operator and chapter to an empty data directory on
   await admin('/login');
   await admin('/login', account);
   assert.match(await admin('/'), /Central/);
+  assert.equal(await admin(file),'%PDF-1.4 synthetic');
 });

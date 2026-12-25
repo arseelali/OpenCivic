@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { z } from 'zod';
 import { hash, matches, sessions } from './auth.ts';
 import { openStore } from './store.ts';
+import multer from 'multer';
 import { mountHours } from './hours.ts';
 import { changedMessage, resetMessage, type Delivery } from './mail.ts';
 
@@ -34,6 +35,16 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
   const limit = rateLimit({ windowMs: 15 * 60_000, limit: 30, standardHeaders: 'draft-8' });
   app.post(['/setup', '/setup/operator', '/login', '/join', '/reset', '/forgot', '/transfer'], limit);
 
+  app.post('/hours/:id', (req,res,next)=>{
+    if (!req.is('multipart/form-data')) return next();
+    if (!auth.lookup(req)?.userId) return res.sendStatus(403);
+    const {files,mb} = db.hours.policy();
+    multer({limits:{files,fileSize:mb*1000000,fields:35,fieldSize:12000}})
+      .array('proof')(req,res,error=>{
+        if (error) res.locals.uploadFailed=true;
+        next();
+      });
+  });
   app.use((req, res, next) => {
     res.set('Cache-Control', 'no-store');
     const existing = auth.lookup(req);
@@ -46,6 +57,7 @@ export function createApp(directory: string, secure = false, deliver?: Delivery)
       user: user?.revision === session.revision ? user : undefined,
       mailEnabled: Boolean(deliver), roster: [],
       roles: {operator:'Server operator',org_officer:'Organization officer',chapter_officer:'Chapter officer',member:'Member'},
+      uploadFailed:res.locals.uploadFailed, policy:db.hours.policy(),
       current: req.path, zones, passwordRules, values: {}, error: '', chapters: [], notice: '' };
     next();
   });

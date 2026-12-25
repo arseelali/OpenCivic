@@ -38,6 +38,7 @@ export function openStore(directory: string) {
 
   transaction(() => {
     const version = db.prepare('PRAGMA user_version').get()!.user_version;
+    if (version === 5) return;
     if (version === 4) return;
     if (version === 3) {
       migrateHours();
@@ -101,6 +102,17 @@ export function openStore(directory: string) {
     `);
   }
 
+  transaction(() => {
+    if (db.prepare('PRAGMA user_version').get()!.user_version === 4) db.exec(`
+      CREATE TABLE evidence(id TEXT PRIMARY KEY, entry TEXT NOT NULL REFERENCES hours(id),
+        filename TEXT NOT NULL, content BLOB NOT NULL) STRICT;
+      CREATE INDEX evidence_entry ON evidence(entry);
+      CREATE TABLE hour_policy(id INTEGER PRIMARY KEY CHECK(id=1), required INTEGER DEFAULT 0,
+        files INTEGER DEFAULT 5, mb INTEGER DEFAULT 10) STRICT;
+      INSERT INTO hour_policy(id) VALUES (1);
+      PRAGMA user_version=5;
+    `);
+  });
   const organization = () => db.prepare('SELECT name,zone FROM organization').get();
   const keyPath = join(directory, 'setup-key.txt');
   if (!organization()) {

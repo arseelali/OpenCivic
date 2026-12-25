@@ -14,6 +14,7 @@ if (form.dataset.state === 'draft') {
     if (pending || leaving) return;
     dirty = false;
     const body = new URLSearchParams(new FormData(form));
+    body.delete('proof');
     body.set('action','auto');
     label.textContent = 'Saving…';
     pending = fetch(form.getAttribute('action'), {method:'POST',body}).then(async response => {
@@ -21,7 +22,7 @@ if (form.dataset.state === 'draft') {
       const { revision } = await response.json();
       if (revision !== Number(form.elements.revision.value) + 1) throw new Error();
       form.elements.revision.value = revision;
-      if (!dirty) label.textContent = 'Draft saved privately.';
+      if (!dirty) label.textContent = form.elements.proof.files.length ? 'Text saved. Save draft to upload selected files.' : 'Draft saved privately.';
     }).catch(() => {
       label.textContent = 'Could not confirm save. Check My hours before retrying.';
       dirty = true;

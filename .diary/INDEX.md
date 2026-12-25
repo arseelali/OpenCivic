@@ -1,6 +1,6 @@
 # OpenCivic diary index
 
-**v0.2 development** — [Blueprint][18] · [Latest handoff][30]
+**v0.2 development** — [Blueprint][18] · [Latest handoff][31]
 
 Start here to locate the history of a question. Read all numbered entries
 in order before working. Later owner decisions supersede earlier proposals.
@@ -15,6 +15,7 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 
 | Topic | Relevant entries in reading order |
 | --- | --- |
+| v0.2.3 | [0031 Private evidence and snapshot recovery][31] |
 | v0.2.2 manual submissions, drafts, categories and migration | [0030 manual hours][30] |
 | Dashboard, navigation, migration and personal totals | [0029 member dashboard][29] |
 | v0.2 authorization, milestones and Git checkpoints | [0028 development approval][28] |
@@ -86,3 +87,4 @@ section 2 for milestones, 3 for data and architecture, 4 for permissions,
 [28]: 0028-development-approval.md
 [29]: 0029-member-dashboard.md
 [30]: 0030-manual-hours.md
+[31]: 0031-private-evidence.md

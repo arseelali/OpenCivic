@@ -11,7 +11,7 @@ const [source, target] = action === 'save' ? [live, resolve(file)] : [resolve(fi
 const db = new DatabaseSync(source, { readOnly: true });
 try {
   const version = db.prepare('PRAGMA user_version').get().user_version;
-  if (![1, 2, 3, 4].includes(version) ||
+  if (![1, 2, 3, 4, 5].includes(version) ||
       !db.prepare('SELECT id FROM organization WHERE id=1').get() ||
       db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').get()) {

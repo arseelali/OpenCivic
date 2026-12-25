@@ -3,7 +3,7 @@
 <h1><%= status === 'pending' ? 'Edit submission' : 'Log hours' %></h1>
 <p><%= user.chapter %> · <%= org.zone %></p>
 <% if(error) { %><p class="error" role="alert"><%= error %></p><% } %>
-<form class="entry" method="post" action="/hours/<%= id %>" data-state="<%= status %>">
+<form class="entry" method="post" enctype="multipart/form-data" action="/hours/<%= id %>" data-state="<%= status %>">
   <input type="hidden" name="csrf" value="<%= csrf %>">
   <input type="hidden" name="revision" value="<%= revision %>">
   <label>Activity<input name="activity" maxlength="150" value="<%= data.activity %>" required></label>
@@ -31,6 +31,11 @@
     <label>Location (optional)<input name="location" maxlength="150" value="<%= data.location %>"></label>
     <label>Supervisor (optional)<input name="supervisor" maxlength="150" value="<%= data.supervisor %>"></label>
   </div>
+  <%- include('files') %>
+  <label>Evidence <%= policy.required ? '(required)' : '(optional)' %>
+    <small>PDF, DOCX or images. Up to <%= policy.files %> files, <%= policy.mb %> MB each. Files upload only on explicit save or submission. Reviewers can access submitted files.</small>
+    <input type="file" name="proof" multiple accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.gif,.heic,.avif,.bmp,.tif">
+  </label>
   <small role="status"><%= status==='draft'?'Private until submitted.':'Only saved changes are sent for review.' %></small>
   <div class="pair">
     <button name="action" value="submit"><%= status==='draft'?'Submit for review':'Save changes' %></button>

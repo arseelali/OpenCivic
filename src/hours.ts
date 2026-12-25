@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { fileTypeFromBuffer } from 'file-type';
 import type { Express } from 'express';
 import { z } from 'zod';
 import type { User } from './store.ts';
@@ -29,9 +30,17 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
   const find = (id:string, member:number) => db.prepare('SELECT * FROM hours WHERE id=? AND member=?').get(id,member);
   return {
     find,
+    policy: () => db.prepare('SELECT * FROM hour_policy').get() as Record<string,number>,
+    files: (id:string) => db.prepare('SELECT id,filename FROM evidence WHERE entry=?').all(id),
+    download(id:string, user:User) {
+      return db.prepare(`SELECT filename,content FROM evidence e JOIN hours h ON e.entry=h.id
+        WHERE e.id=? AND (h.member=? OR (h.status!='draft' AND
+          (? IN ('operator','org_officer') OR (?='chapter_officer' AND h.chapter=?))))`)
+        .get(id,user.id,user.role,user.role,user.chapter_id);
+    },
     categories: () => db.prepare('SELECT name FROM categories ORDER BY name').all().map(r=>String(r.name)),
     addCategory: (name:string) => db.prepare('INSERT OR IGNORE INTO categories VALUES(?)').run(name).changes,
-    save(user:User, id:string, revision:number, status:string, data:Fields) {
+    save(user:User, id:string, revision:number, status:string, data:Fields, uploads:Express.Multer.File[]) {
       return transaction(() => {
         const old = find(id,user.id);
         if (old ? old.revision !== revision || !['draft','pending'].includes(String(old.status))
@@ -46,6 +55,8 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
           activity=excluded.activity, service_date=excluded.service_date, details=excluded.details,
           revision=excluded.revision, updated=excluded.updated`)
           .run(id,user.id,user.chapter_id,status,duration(saved),saved.activity,saved.date,details,revision+1,now);
+        for(const file of uploads) db.prepare('INSERT INTO evidence VALUES(?,?,?,?)')
+          .run(randomUUID(),id,file.originalname,file.buffer);
         if (status !== 'draft') db.prepare('INSERT INTO hour_history VALUES(?,?,?,?,?,?)')
           .run(id,revision+1,user.id,status,details,now);
         return true;
@@ -55,6 +66,11 @@ export function hoursStore(db: DatabaseSync, transaction: <T>(op: () => T) => T)
 }
 
 export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
+  app.get('/evidence/:id',(req,res)=>{
+    const file = res.locals.user && store.download(req.params.id,res.locals.user);
+    if (!file) return res.sendStatus(404);
+    res.attachment(file.filename).type('application/octet-stream').send(Buffer.from(file.content));
+  });
   app.post('/categories',(req,res)=>{
     if (res.locals.user?.role !== 'operator') return res.sendStatus(403);
     const name = z.string().trim().min(1).max(70).safeParse(req.body.category);
@@ -66,7 +82,7 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     if (!res.locals.user) return res.redirect('/login');
     res.redirect('/hours/'+randomUUID()+'?new=1');
   });
-  app.route('/hours/:id').all((req,res)=>{
+  app.route('/hours/:id').all(async (req,res)=>{
     const {user,org,session} = res.locals;
     if (!user) return res.sendStatus(403);
     const id = String(req.params.id);
@@ -76,7 +92,7 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     const categories = store.categories();
     const status = old?.status ?? 'draft';
     const render = (data:Fields,error='') => res.status(error ? 422 : 200).render('entry',{
-      data,error,id,status,today,categories,revision:old?.revision ?? 0,
+      data,error,id,status,today,categories,files:old ? store.files(id) : [],revision:old?.revision ?? 0,
     });
     if (req.method === 'GET') {
       if (!old && req.query.new !== '1') return res.sendStatus(404);
@@ -84,9 +100,21 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
     }
     if (req.method !== 'POST') return res.sendStatus(405);
     const {action} = req.body;
+    if (res.locals.uploadFailed) return render(fields.parse({ ...req.body, description: String(req.body.description ?? '').slice(0,1500) }),'Upload failed. Check the limits and reselect your files.');
     const parsed = fields.safeParse(req.body);
     if (!parsed.success || !['draft','auto','submit','withdraw'].includes(action)) return res.sendStatus(400);
     const data = parsed.data;
+    const uploads = Array.isArray(req.files) && ['draft','submit'].includes(action) ? req.files : [];
+    const policy = store.policy();
+    const count = (old ? store.files(id).length : 0) + uploads.length;
+    if (res.locals.uploadFailed || count>policy.files) return render(data,'Check the file size and count limits. Reselect your files.');
+    if (action==='submit' && policy.required && !count) return render(data,'Attach supporting evidence.');
+    for (const file of uploads) {
+      const kind = await fileTypeFromBuffer(file.buffer).catch(()=>null);
+      const ext = file.originalname.split('.').pop()?.toLowerCase().replace(/^jpeg$/,'jpg');
+      if (!kind || kind.ext!==ext || !['pdf','docx','png','jpg','gif','webp','avif','heic','tif','bmp'].includes(kind.ext))
+        return render(data,'Unsupported file or mismatched extension. Reselect your files.');
+    }
     const revision = Number(req.body.revision);
     if ((old?.revision ?? 0) !== revision) return res.status(409).send('Entry changed. Check My hours before retrying.');
     if (action === 'submit') {
@@ -96,7 +124,7 @@ export function mountHours(app:Express, store:ReturnType<typeof hoursStore>) {
       if (data.category && !categories.includes(data.category)) return render(data,'Choose a listed category.');
     }
     const next = action === 'submit' ? 'pending' : action === 'withdraw' ? 'withdrawn' : 'draft';
-    if (!store.save(user,id,revision,next,data)) return res.sendStatus(409);
+    if (!store.save(user,id,revision,next,data,uploads)) return res.sendStatus(409);
     if (action === 'auto') return res.json({revision:revision+1});
     session.notice = next === 'draft' ? 'Private draft saved.' : next === 'pending'
       ? 'Submitted for review. Your approved total will update after approval.' : 'Submission withdrawn.';
